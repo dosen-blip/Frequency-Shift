@@ -7,6 +7,7 @@ Place approved source media outside the public route, then export web-ready asse
 - Keep meaningful alt text in the content record, not in the filename.
 - Do not publish an entire full-resolution event gallery. Curate the edit and lazy-load below the fold.
 - Record photographer credit and usage approval before adding an archive gallery entry.
+- Recorded sets live on YouTube; `sets/` holds each set's cover (the video's own thumbnail) as `<slug>-1280.webp` and `<slug>-640.webp`, so nothing loads from YouTube until play is pressed.
 - Event promo films live in `events/` as `<event>-promo-1080p.mp4` with a full-size `-poster.webp`, load only on play, and keep a source note in `docs/media/`.
 
 ## Current Figma exports

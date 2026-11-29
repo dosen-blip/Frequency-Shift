@@ -68,6 +68,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <NeonCursor />
         {/* the cursor as a light on the site's glass (mouse and trackpad only) */}
         <script src="/glass-light.js" defer />
+        {/* recorded sets play in place when pressed (components/set-player.tsx) */}
+        <script src="/set-player.js" defer />
       </body>
     </html>
   );

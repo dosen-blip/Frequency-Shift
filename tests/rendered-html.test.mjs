@@ -198,7 +198,7 @@ test("renders the primary public routes", async () => {
     ["/events", /Our upcoming nights/],
     ["/archive", /Frequency Shift 001/],
     ["/archive/frequency-shift-001", /frequency-shift-001-01\.webp/],
-    ["/sets", /<h1 class="page-title">Sets(<!-- -->)? <span class="page-title__note">\(coming soon\)<\/span><\/h1>/],
+    ["/sets", /<h1 class="page-title">Sets<\/h1>[\s\S]*Balla B2B Evander/],
     ["/about", /Built for the dancefloor/],
     ["/contact", /send us a message/i],
     ["/events/the-experiment", /Yaan, Valium, Seb B, Balla/],
@@ -561,4 +561,40 @@ test("keeps archive films playable without JavaScript and styled with it", async
     assert.match(film, /<video controls=""/);
     assert.match(film, /<button class="archive-film__play" type="button" hidden="" aria-label="Play [^"]+"/);
   }
+});
+
+test("plays recorded sets in place, loading nothing from YouTube until play is pressed", async () => {
+  const html = await (await render("/sets")).text();
+  const lead = html.match(/<article class="set set--lead"[\s\S]*?<\/article>/)?.[0] ?? "";
+
+  // the play button is a link to the set on YouTube (so it works without the script) that the script plays in place
+  assert.match(lead, /id="balla-b2b-evander-014"/);
+  assert.match(
+    lead,
+    /<a class="set-player__start" href="https:\/\/www\.youtube\.com\/watch\?v=myk33DUc0D4"[^>]*data-set-player="myk33DUc0D4"/,
+  );
+  assert.match(lead, /Play the Balla B2B Evander set \(1 hr 16 min\)/);
+  assert.match(lead, /1:16:34/);
+  assert.match(lead, /src="\/media\/sets\/balla-b2b-evander-014-1280\.webp"/);
+  assert.match(lead, /Frequency Shift 014[\s\S]*GRIDWRKS, Ottawa[\s\S]*Oct 16, 2026/);
+  assert.match(lead, /href="\/events\/frequency-shift-014"/);
+  // nothing from YouTube is on the page before play: no player, no images from its servers
+  assert.doesNotMatch(html, /<iframe/);
+  assert.doesNotMatch(html, /ytimg\.com|youtube-nocookie/);
+  assert.match(html, /<script src="\/set-player\.js" defer="?"?/);
+
+  const script = await readFile(new URL("../public/set-player.js", import.meta.url), "utf8");
+  assert.match(script, /document\.addEventListener\("click"/);
+  assert.match(script, /https:\/\/www\.youtube-nocookie\.com\/embed\//);
+
+  for (const width of [640, 1280]) {
+    const image = await readFile(`${builtClientRoot}media/sets/balla-b2b-evander-014-${width}.webp`);
+    assert.equal(image.subarray(8, 12).toString("ascii"), "WEBP", `${width}`);
+  }
+
+  const night = await (await render("/events/frequency-shift-014")).text();
+  assert.match(night, /href="\/sets#balla-b2b-evander-014"[^>]*>Watch the set</);
+
+  const privacy = await (await render("/privacy")).text();
+  assert.match(privacy, /hosted on YouTube\. Nothing\s+from YouTube loads until you press play/);
 });

@@ -85,3 +85,20 @@ export type ArchiveRecord = {
   sourceNote: string;
   sourceLinks: Array<{ label: string; href: string }>;
 };
+
+// A recorded set, hosted on YouTube and played on the Sets page.
+export type SetRecord = {
+  slug: string;
+  // billed exactly as supplied
+  artists: string;
+  // the night it was recorded at (content/events.ts)
+  eventSlug: string;
+  dateIso: string;
+  venue: string;
+  city: string;
+  summary: string;
+  youtubeId: string;
+  durationSeconds: number;
+  // the video's cover, saved to public/media/sets/ at 1280 and 640 wide (16:9)
+  cover: { src: string; small: string };
+};

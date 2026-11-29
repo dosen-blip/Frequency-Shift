@@ -30,6 +30,7 @@
     ".archive-detail-layout > aside",
     ".event-card",
     ".archive-card > a",
+    ".set-player",
     ".button",
     ".header-cta",
     ".dock",

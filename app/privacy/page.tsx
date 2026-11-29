@@ -40,13 +40,18 @@ export default function PrivacyPage() {
             us on Instagram are handled there, not by this website.
           </p>
           <p>
+            The recorded sets on our Sets page are hosted on YouTube. Nothing
+            from YouTube loads until you press play; the player then runs in
+            YouTube’s privacy-enhanced mode, under Google’s privacy policy.
+          </p>
+          <p>
             For a privacy question, message{" "}
             <a href={siteConfig.instagram.href} target="_blank" rel="noreferrer">
               {siteConfig.instagram.handle}
             </a>
             .
           </p>
-          <p className="policy-date">Last updated July 28, 2026.</p>
+          <p className="policy-date">Last updated November 28, 2026.</p>
         </div>
       </section>
     </div>

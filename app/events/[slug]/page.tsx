@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { RoomStage } from "@/components/room-stage";
 import { getArchiveForEvent } from "@/content/archives";
 import { eventEndTime, events, getEvent, isEventPast, ticketLabel } from "@/content/events";
+import { getSetsForEvent } from "@/content/sets";
 import { eventStatusLabels } from "@/content/types";
 
 type EventPageProps = { params: Promise<{ slug: string }> };
@@ -25,6 +26,7 @@ export default async function EventPage({ params }: EventPageProps) {
   const location = [event.venue, event.city].filter(Boolean).join(", ");
   const past = isEventPast(event);
   const archive = getArchiveForEvent(event.slug);
+  const recorded = getSetsForEvent(event.slug);
   const tickets = past ? null : ticketLabel(event);
   const statusLabel = past ? "Past event" : eventStatusLabels[event.status];
 
@@ -91,6 +93,14 @@ export default async function EventPage({ params }: EventPageProps) {
             {archive ? (
               <Link className="button button--solid" href={`/archive/${archive.slug}`}>
                 {archive.gallery.length || archive.videos?.length ? "Photos & video" : "Event record"}
+              </Link>
+            ) : null}
+            {recorded.length ? (
+              <Link
+                className="button button--solid"
+                href={recorded.length === 1 ? `/sets#${recorded[0].slug}` : "/sets"}
+              >
+                {recorded.length === 1 ? "Watch the set" : "Watch the sets"}
               </Link>
             ) : null}
             <Link className="button button--ghost" href="/events">

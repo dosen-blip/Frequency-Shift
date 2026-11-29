@@ -32,6 +32,8 @@ test("exports the public routes and GitHub Pages control files", async () => {
     "static-pages.js",
     "laser-hero.js",
     "glass-light.js",
+    "set-player.js",
+    "sets/index.html",
     "laser-room/laser-room.js",
     "media/laser-room/floor-albedo.webp",
     "media/laser-room/floor-surface-phone.webp",
@@ -84,6 +86,17 @@ test("exports the promo film with its poster on its event page", async () => {
   assert.ok(html.includes(`poster="/Frequency-Shift/${stem}-poster.webp"`));
   await access(output(`${stem}.mp4`));
   await access(output(`${stem}-poster.webp`));
+});
+
+test("exports the Sets page with its cover and the script that plays a set in place", async () => {
+  const html = await readFile(output("sets/index.html"), "utf8");
+  const cover = "media/sets/balla-b2b-evander-014-1280.webp";
+  assert.ok(html.includes(`src="/Frequency-Shift/${cover}"`));
+  assert.match(html, /data-set-player="myk33DUc0D4"/);
+  assert.match(html, /src="\/Frequency-Shift\/set-player\.js"/);
+  assert.doesNotMatch(html, /<iframe/);
+  await access(output(cover));
+  await access(output("media/sets/balla-b2b-evander-014-640.webp"));
 });
 
 test("exports playable Techno Special videos with still fallbacks and no autoplay", async () => {
