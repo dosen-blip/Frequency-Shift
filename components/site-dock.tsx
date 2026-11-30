@@ -14,42 +14,45 @@ import { primaryNavigation } from "@/content/site";
 //
 // Plain links: without the room, or without scripts, it is an ordinary menu that is always there.
 //
-// Each stop is a plain, familiar icon drawn as a line of neon: a house, a calendar for events, a Polaroid for the
-// archive's photographs, a video for the recorded sets, an "i" for About and an envelope for Contact. The page you are at is lit in its room's
-// colour; the page's name is there for screen readers.
+// Each stop is a familiar picture bent from neon tube, the way the rooms' own signs are (components/laser-room/
+// rooms.ts): thick round-ended tubes, each picture made of a few tubes that stop just short of one another, as real
+// neon does. A house for home, a calendar for events, a photograph for the archive, a play button on a screen for the
+// recorded sets, an "i" for About and an envelope for Contact. Unlit they are pale glass; the page you are at is lit
+// in its room's colour. The page's name is there for screen readers.
 
 const ICONS: Record<string, ReactNode> = {
-  "/": <path d="M3.5 11 12 4l8.5 7M6 9.5V20h12V9.5M10 20v-5h4v5" />,
+  "/": <path d="M3.5 11.5 12 4.5l8.5 7M6 12.5V18a2 2 0 0 0 2 2h2v-3.5a2 2 0 0 1 4 0V20h2a2 2 0 0 0 2-2v-5.5" />,
   "/events": (
     <>
-      <rect x="3.5" y="5.5" width="17" height="15" rx="2.5" />
-      <path d="M3.5 10h17M8 3.5v4M16 3.5v4" />
-      <circle cx="12" cy="15" r="1.2" fill="currentColor" stroke="none" />
+      <rect x="3.75" y="5.75" width="16.5" height="14.5" rx="3.5" />
+      <path d="M8.5 3.5v4M15.5 3.5v4M7.75 10.75h8.5" />
+      <circle cx="12" cy="15.5" r="1" />
     </>
   ),
   "/archive": (
-    <g transform="rotate(-7 12 12)">
-      <rect x="4.5" y="2.5" width="15" height="19" rx="1.5" />
-      <rect x="7" y="5" width="10" height="10.5" rx="0.5" />
-    </g>
+    <>
+      <rect x="3.25" y="4.75" width="17.5" height="14.5" rx="3" />
+      <path d="m6.75 16 3.75-4.25 3 3 1.75-1.75 2 2.25" />
+      <circle cx="15.25" cy="8.75" r="0.9" />
+    </>
   ),
   "/sets": (
     <>
-      <rect x="2.5" y="5" width="19" height="14" rx="3" />
-      <path d="M10 9.3v5.4l4.6-2.7z" />
+      <rect x="2.75" y="5" width="18.5" height="14" rx="4" />
+      <path d="M10 9.25v5.5l4.75-2.75z" />
     </>
   ),
   "/about": (
     <>
-      <circle cx="12" cy="12" r="8.5" />
-      <path d="M12 11v5.5" />
-      <circle cx="12" cy="7.9" r="1.1" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="12" r="8.75" />
+      <path d="M12 11.25V16" />
+      <circle cx="12" cy="7.9" r="0.6" />
     </>
   ),
   "/contact": (
     <>
-      <rect x="3" y="5.5" width="18" height="13" rx="2" />
-      <path d="m3.5 7 8.5 6.5L20.5 7" />
+      <rect x="3" y="5.25" width="18" height="13.5" rx="3" />
+      <path d="m6.75 9.25 5.25 3.75 5.25-3.75" />
     </>
   ),
 };

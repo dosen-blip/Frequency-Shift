@@ -6091,20 +6091,19 @@ html.has-room .set-player {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 
-  /* each stop is a familiar icon drawn as neon (see site-dock.tsx), unlit
-     until you are there, then lit in its room's colour */
+  /* each stop is a familiar picture bent from neon tube (see site-dock.tsx):
+     pale unlit glass with a hint of its room's colour until you are there,
+     then lit in that colour, a hot pale core inside a glow */
   .dock a {
     --tube: var(--laser-pink);
     --halo: var(--tube);
     position: relative;
     display: grid;
     min-height: 3.5rem;
-    color: rgba(255, 255, 255, 0.42);
+    color: color-mix(in srgb, var(--tube) 18%, rgba(255, 255, 255, 0.46));
     place-items: center;
     text-decoration: none;
-    transition:
-      color 300ms ease,
-      filter 300ms ease;
+    transition: color 300ms ease;
   }
 
   .dock a[data-stop="events"] {
@@ -6130,19 +6129,67 @@ html.has-room .set-player {
   }
 
   .dock__icon {
-    width: 1.45rem;
-    height: 1.45rem;
+    width: 1.6rem;
+    height: 1.6rem;
     overflow: visible;
     fill: none;
     stroke: currentColor;
     stroke-linecap: round;
     stroke-linejoin: round;
-    stroke-width: 1.6;
+    stroke-width: 2;
+    transition: filter 300ms ease;
   }
 
+  /* lit: the tube's pale core, its colour close around it, and the glow
+     thrown past it; it strikes on with a neon tube's flicker */
   .dock a.is-active {
-    color: color-mix(in srgb, var(--tube) 40%, #fff);
-    filter: drop-shadow(0 0 1.5px var(--tube)) drop-shadow(0 0 6px color-mix(in srgb, var(--halo) 80%, transparent));
+    color: color-mix(in srgb, var(--tube) 30%, #fff);
+  }
+
+  .dock a.is-active .dock__icon {
+    filter:
+      drop-shadow(0 0 1px var(--tube))
+      drop-shadow(0 0 3px var(--tube))
+      drop-shadow(0 0 9px color-mix(in srgb, var(--halo) 85%, transparent));
+    animation: dock-strike 520ms steps(1, end) both;
+  }
+
+  .dock a.is-deep .dock__icon {
+    filter:
+      drop-shadow(0 0 1px var(--tube))
+      drop-shadow(0 0 5px color-mix(in srgb, var(--halo) 60%, transparent));
+  }
+
+  @keyframes dock-strike {
+    0% {
+      opacity: 0.35;
+    }
+
+    18% {
+      opacity: 1;
+    }
+
+    30% {
+      opacity: 0.45;
+    }
+
+    46% {
+      opacity: 1;
+    }
+
+    58% {
+      opacity: 0.7;
+    }
+
+    70% {
+      opacity: 1;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .dock a.is-active .dock__icon {
+      animation: none;
+    }
   }
 
   .dock a:focus-visible {
