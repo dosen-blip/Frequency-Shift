@@ -5448,6 +5448,70 @@ html.has-room .wordmark__type {
   --sign-glow: calc(0.8 + 0.3 * var(--room-sign));
 }
 
+/* the strike is played here, on the images, not by the artwork (whose own
+   ignite, inside the SVG, a browser can pause or share between copies and
+   leave dark): the sign rests lit whatever happens to the flicker. On the
+   home page's launch it strikes as the header arrives. */
+@media (prefers-reduced-motion: no-preference) {
+  .wordmark__mark,
+  .wordmark__type {
+    animation: header-sign-strike 1.1s linear 250ms backwards;
+  }
+
+  .wordmark__type {
+    animation-delay: 380ms;
+  }
+
+  html.is-launching .wordmark__mark,
+  html.is-launching .wordmark__type {
+    animation: none;
+  }
+
+  html.is-landing .wordmark__mark {
+    animation-delay: 600ms;
+  }
+
+  html.is-landing .wordmark__type {
+    animation-delay: 730ms;
+  }
+}
+
+@keyframes header-sign-strike {
+  0%,
+  10% {
+    opacity: 0.06;
+  }
+
+  12% {
+    opacity: 0.9;
+  }
+
+  17% {
+    opacity: 0.1;
+  }
+
+  24% {
+    opacity: 1;
+  }
+
+  33% {
+    opacity: 0.2;
+  }
+
+  44% {
+    opacity: 1;
+  }
+
+  56% {
+    opacity: 0.65;
+  }
+
+  70%,
+  100% {
+    opacity: 1;
+  }
+}
+
 .wordmark:hover .wordmark__mark,
 .wordmark:hover .wordmark__type,
 .wordmark:focus-visible .wordmark__mark,

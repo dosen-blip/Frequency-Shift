@@ -60,6 +60,8 @@ export function SiteHeader() {
     <header
       className={`site-header${isScrolled ? " is-scrolled" : ""}`}
     >
+      {/* "#lit" keeps the artwork's own ignite off, so the sign can never be left dark by a paused or shared
+          SVG timeline; the strike is played on the images instead (see "The header's sign" in globals.css) */}
       <Link
         className={`wordmark${pathname === "/" ? " is-active" : ""}`}
         href="/"
@@ -68,14 +70,14 @@ export function SiteHeader() {
       >
         <img
           className="wordmark__mark"
-          src="/media/brand/fs-icon-neon.svg"
+          src="/media/brand/fs-icon-neon.svg#lit"
           alt=""
           width="400"
           height="400"
         />
         <img
           className="wordmark__type"
-          src="/media/brand/frequency-shift-wordmark-neon.svg"
+          src="/media/brand/frequency-shift-wordmark-neon.svg#lit"
           alt=""
           width="1456"
           height="103"
