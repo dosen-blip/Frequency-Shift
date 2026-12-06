@@ -355,6 +355,7 @@
   }
 
   // Mirrors components/neon-cursor.tsx.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   function prepareNeonCursor() {
     if (!matches("(hover: hover) and (pointer: fine)")) return;
     var cursor = document.createElement("div");
@@ -402,7 +403,7 @@
   prepareEventsAndFilms();
   prepareNeonIgnite();
   prepareNeonProximity();
-  prepareNeonCursor();
+  // neon cursor off for now: prepareNeonCursor();
   updateHeader();
   window.addEventListener("scroll", requestHeaderUpdate, { passive: true });
 

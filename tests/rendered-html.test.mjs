@@ -46,8 +46,12 @@ test("server-renders the Frequency Shift homepage", async () => {
   const html = await response.text();
   assert.match(html, /<title>Frequency Shift — Ottawa, Canada<\/title>/i);
   assert.match(html, /For the love of house\./);
-  // no night is on sale after Frequency in the Garage (20 Nov 2026): the section under the hero is one line
-  assert.match(html, /<p class="empty-state" data-reveal="up">Upcoming events will show up here\.<\/p>/);
+  // no night is on sale after Frequency in the Garage (20 Nov 2026): the section under the hero is one line, or,
+  // while an announcement is coming (content/site.ts), its countdown, with the line waiting behind it for zero.
+  // The countdown names nothing: no event, no place.
+  assert.match(html, /<p class="empty-state" data-reveal="up"( data-countdown-after="true"( hidden="")?)?>Upcoming events will show up here\.<\/p>/);
+  const countdown = html.match(/<div class="empty-state countdown"[\s\S]*?<\/div>/)?.[0] ?? "";
+  assert.doesNotMatch(countdown, /permafrost|snider|block party/i);
   assert.doesNotMatch(html, /<span>Next event<\/span>/);
   assert.match(html, /frequency-shift-wordmark-neon\.svg/);
   assert.match(html, /frequency-shift-wordmark-neon-mobile\.svg/);
@@ -198,7 +202,7 @@ test("renders the primary public routes", async () => {
     ["/events", /Our upcoming nights/],
     ["/archive", /Frequency Shift 001/],
     ["/archive/frequency-shift-001", /frequency-shift-001-01\.webp/],
-    ["/sets", /<h1 class="page-title">Sets<\/h1>[\s\S]*Balla B2B Evander/],
+    ["/sets", /<h1 class="page-title">Sets<\/h1>[\s\S]*Sean Vincent[\s\S]*Balla B2B Evander/],
     ["/about", /Built for the dancefloor/],
     ["/contact", /send us a message/i],
     ["/events/the-experiment", /Yaan, Valium, Seb B, Balla/],
@@ -568,16 +572,19 @@ test("plays recorded sets in place, loading nothing from YouTube until play is p
   const lead = html.match(/<article class="set set--lead"[\s\S]*?<\/article>/)?.[0] ?? "";
 
   // the play button is a link to the set on YouTube (so it works without the script) that the script plays in place
-  assert.match(lead, /id="balla-b2b-evander-014"/);
+  assert.match(lead, /id="sean-vincent-014"/);
   assert.match(
     lead,
-    /<a class="set-player__start" href="https:\/\/www\.youtube\.com\/watch\?v=myk33DUc0D4"[^>]*data-set-player="myk33DUc0D4"/,
+    /<a class="set-player__start" href="https:\/\/www\.youtube\.com\/watch\?v=tj1IedEOPUU"[^>]*data-set-player="tj1IedEOPUU"/,
   );
-  assert.match(lead, /Play the Balla B2B Evander set \(1 hr 16 min\)/);
-  assert.match(lead, /1:16:34/);
-  assert.match(lead, /src="\/media\/sets\/balla-b2b-evander-014-1280\.webp"/);
+  assert.match(lead, /Play the Sean Vincent set \(1 hr 14 min\)/);
+  assert.match(lead, /1:14:08/);
+  assert.match(lead, /src="\/media\/sets\/sean-vincent-014-1280\.webp"/);
   assert.match(lead, /Frequency Shift 014[\s\S]*GRIDWRKS, Ottawa[\s\S]*Oct 16, 2026/);
   assert.match(lead, /href="\/events\/frequency-shift-014"/);
+  // the earlier set moves under it
+  const more = html.match(/<section class="sets-more"[\s\S]*?<\/section>/)?.[0] ?? "";
+  assert.match(more, /id="balla-b2b-evander-014"[\s\S]*data-set-player="myk33DUc0D4"[\s\S]*1:16:34/);
   // nothing from YouTube is on the page before play: no player, no images from its servers
   assert.doesNotMatch(html, /<iframe/);
   assert.doesNotMatch(html, /ytimg\.com|youtube-nocookie/);
@@ -587,13 +594,15 @@ test("plays recorded sets in place, loading nothing from YouTube until play is p
   assert.match(script, /document\.addEventListener\("click"/);
   assert.match(script, /https:\/\/www\.youtube-nocookie\.com\/embed\//);
 
-  for (const width of [640, 1280]) {
-    const image = await readFile(`${builtClientRoot}media/sets/balla-b2b-evander-014-${width}.webp`);
-    assert.equal(image.subarray(8, 12).toString("ascii"), "WEBP", `${width}`);
+  for (const slug of ["sean-vincent-014", "balla-b2b-evander-014"]) {
+    for (const width of [640, 1280]) {
+      const image = await readFile(`${builtClientRoot}media/sets/${slug}-${width}.webp`);
+      assert.equal(image.subarray(8, 12).toString("ascii"), "WEBP", `${slug} ${width}`);
+    }
   }
 
   const night = await (await render("/events/frequency-shift-014")).text();
-  assert.match(night, /href="\/sets#balla-b2b-evander-014"[^>]*>Watch the set</);
+  assert.match(night, /href="\/sets"[^>]*>Watch the sets</);
 
   const privacy = await (await render("/privacy")).text();
   assert.match(privacy, /hosted on YouTube\. Nothing\s+from YouTube loads until you press play/);

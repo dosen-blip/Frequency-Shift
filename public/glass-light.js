@@ -148,8 +148,28 @@
     style.opacity = Math.max(0, Math.min(1, v)).toFixed(3);
   }
 
+  // Not until React has taken over the page (on the development server and the hosted site): a light added to a
+  // pane before then makes the page's own markup differ from what React expects, and React rebuilds the page. The
+  // static export has no React, so it starts straight away.
+  var ready = !!document.querySelector("[data-static-pages-runtime]");
+  var readyAt = 0;
+  function owned() {
+    if (ready) return true;
+    var main = document.querySelector("main");
+    if (!readyAt && main && Object.keys(main).some(function (k) { return k.indexOf("__reactFiber$") === 0; })) {
+      readyAt = performance.now();
+    }
+    // and a moment more, so React has finished the pass that claimed it
+    if (readyAt && performance.now() - readyAt > 400) ready = true;
+    return ready;
+  }
+
   function frame(now) {
     raf = 0;
+    if (!owned()) {
+      if (pointer) kick();
+      return;
+    }
     if (dirty) {
       panes = Array.prototype.slice.call(document.querySelectorAll(SELECTOR));
       dirty = false;

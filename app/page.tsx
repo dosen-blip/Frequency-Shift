@@ -1,8 +1,8 @@
 import Link from "next/link";
+import { AnnouncementCountdown, announcementPending } from "@/components/announcement-countdown";
 import { HomeHero } from "@/components/home-hero";
 import { archives } from "@/content/archives";
 import { eventEndTime, formatEventDate, getNextEvent, ticketLabel } from "@/content/events";
-import { momentGallery } from "@/content/media";
 import { eventStatusLabels } from "@/content/types";
 
 const firstNight = [...archives].sort((a, b) => a.dateIso.localeCompare(b.dateIso))[0];
@@ -14,9 +14,27 @@ const since = firstNight
     })
   : null;
 
+// The highlight: Frequency Fest at Club SAW, in five of its photographs (the first one large)
+const highlight = archives.find((night) => night.slug === "frequency-fest");
+const highlightFrames = highlight ? [17, 7, 24, 25, 15].map((i) => highlight.gallery[i]).filter(Boolean) : [];
+
+// the reel: two photographs from each of the other nights with photographs, in the archive's order
+const reel = archives
+  .filter((night) => night !== highlight && night.gallery.length)
+  .flatMap((night) =>
+    [...new Set([...(night.featureImageIndices ?? []), night.coverImageIndex, Math.floor(night.gallery.length / 2)])]
+      .slice(0, 2)
+      .map((i) => night.gallery[i])
+      .filter(Boolean),
+  );
+
+/** a photograph's smaller copy (archive-media.ts makes one 480 and one 800 wide of any wider than those) */
+function sized(image: { src: string; width: number }, width: 480 | 800) {
+  return image.width > width ? image.src.replace(/\.webp$/, `-${width}.webp`) : image.src;
+}
+
 export default function HomePage() {
   const featuredEvent = getNextEvent();
-  const featuredArchive = archives[0];
   const tickets = featuredEvent ? ticketLabel(featuredEvent) : null;
 
   return (
@@ -103,11 +121,73 @@ export default function HomePage() {
             </div>
           </div>
         ) : (
-          <p className="empty-state" data-reveal="up">
-            Upcoming events will show up here.
-          </p>
+          <>
+            <AnnouncementCountdown />
+            <p className="empty-state" data-reveal="up" data-countdown-after hidden={announcementPending()}>
+              Upcoming events will show up here.
+            </p>
+          </>
         )}
       </section>
+
+      {highlight ? (
+        <section className="home-event home-highlight" aria-labelledby="highlight-title">
+          <div className="home-section-index" data-reveal="up">
+            <span>Highlight</span>
+            <span>
+              {[highlight.dateLabel, highlight.locationLabel?.split(" · ")[0]].filter(Boolean).join(" / ")}
+            </span>
+          </div>
+          <div className="home-event__layout">
+            <Link
+              className="home-highlight__mosaic"
+              href={`/archive/${highlight.slug}`}
+              aria-label={`See every photo from ${highlight.title}`}
+            >
+              {highlightFrames.map((image, index) => (
+                <figure
+                  key={image.src}
+                  data-reveal="media"
+                  style={{ "--reveal-delay": `${index * 70}ms` } as React.CSSProperties}
+                >
+                  <img
+                    src={sized(image, index ? 480 : 800)}
+                    alt={image.alt}
+                    width={image.width}
+                    height={image.height}
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </figure>
+              ))}
+            </Link>
+            <div className="home-event__content" data-reveal="up">
+              <p className="kicker">{highlight.archiveLabel}</p>
+              <h2 id="highlight-title">{highlight.title.replace(/ (\S+)$/, "\u00a0$1")}</h2>
+              <p className="home-event__summary">{highlight.summary}</p>
+              <dl className="home-event__facts">
+                <div>
+                  <dt>Date</dt>
+                  <dd>{highlight.dateLabel}</dd>
+                </div>
+                <div>
+                  <dt>Venue</dt>
+                  <dd>{highlight.locationLabel}</dd>
+                </div>
+                <div>
+                  <dt>Photos</dt>
+                  <dd>{highlight.gallery.length}</dd>
+                </div>
+              </dl>
+              <div className="home-event__actions">
+                <Link className="button button--ghost" href={`/archive/${highlight.slug}`}>
+                  See all {highlight.gallery.length} photos
+                </Link>
+              </div>
+            </div>
+          </div>
+        </section>
+      ) : null}
 
       <section className="home-memory" aria-labelledby="memory-title">
         <div className="home-section-index" data-reveal="up">
@@ -118,29 +198,24 @@ export default function HomePage() {
           <div data-reveal="clip">
             <h2 id="memory-title">In case you missed it.</h2>
           </div>
-          {featuredArchive ? (
-            <Link className="button button--ghost" href={`/archive/${featuredArchive.slug}`} data-reveal="up">
-              Open the archive
-            </Link>
-          ) : null}
+          <Link className="button button--ghost" href="/archive" data-reveal="up">
+            Open the archive
+          </Link>
         </div>
-        <div className="home-memory__grid" aria-label="Selected event moments">
-          {momentGallery.slice(0, 6).map((image, index) => (
-            <figure
-              key={image.src}
-              data-reveal="media"
-              style={{ "--reveal-delay": `${Math.min(index, 3) * 70}ms` } as React.CSSProperties}
-            >
+        <div className="home-reel" aria-label="Photos from past nights" data-reveal="up">
+          <div className="home-reel__track">
+            {reel.map((image) => (
               <img
-                src={image.src}
+                key={image.src}
+                src={sized(image, 480)}
                 alt={image.alt}
                 width={image.width}
                 height={image.height}
                 loading="lazy"
                 decoding="async"
               />
-            </figure>
-          ))}
+            ))}
+          </div>
         </div>
       </section>
 

@@ -90,13 +90,15 @@ test("exports the promo film with its poster on its event page", async () => {
 
 test("exports the Sets page with its cover and the script that plays a set in place", async () => {
   const html = await readFile(output("sets/index.html"), "utf8");
-  const cover = "media/sets/balla-b2b-evander-014-1280.webp";
+  const cover = "media/sets/sean-vincent-014-1280.webp";
   assert.ok(html.includes(`src="/Frequency-Shift/${cover}"`));
-  assert.match(html, /data-set-player="myk33DUc0D4"/);
+  assert.match(html, /data-set-player="tj1IedEOPUU"[\s\S]*data-set-player="myk33DUc0D4"/);
   assert.match(html, /src="\/Frequency-Shift\/set-player\.js"/);
   assert.doesNotMatch(html, /<iframe/);
   await access(output(cover));
-  await access(output("media/sets/balla-b2b-evander-014-640.webp"));
+  for (const file of ["sean-vincent-014-640", "balla-b2b-evander-014-1280", "balla-b2b-evander-014-640"]) {
+    await access(output(`media/sets/${file}.webp`));
+  }
 });
 
 test("exports playable Techno Special videos with still fallbacks and no autoplay", async () => {
@@ -146,7 +148,8 @@ test("keeps the public boot path lightweight", async () => {
   const homepage = await readFile(output("index.html"), "utf8");
   const runtime = await readFile(output("static-pages.js"), "utf8");
 
-  assert.ok(Buffer.byteLength(homepage) < 14_500, "homepage HTML budget");
+  // (raised from 14,500 for the home page's highlight and photo reel: nineteen photographs, lazily loaded)
+  assert.ok(Buffer.byteLength(homepage) < 18_500, "homepage HTML budget");
   assert.ok(Buffer.byteLength(runtime) < 15_000, "static runtime budget");
   assert.match(runtime, /prepareNeonCursor/);
   assert.doesNotMatch(homepage, /assets\/(?:framework|index)-[^"']+\.js/);

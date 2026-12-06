@@ -3,6 +3,21 @@ import type { SetRecord } from "./types";
 // Recorded sets from our nights, newest first. The first is shown large at the top of /sets.
 export const sets: SetRecord[] = [
   {
+    slug: "sean-vincent-014",
+    artists: "Sean Vincent",
+    eventSlug: "frequency-shift-014",
+    dateIso: "2026-10-16",
+    venue: "GRIDWRKS",
+    city: "Ottawa",
+    summary: "A dark, gritty tech house set that had the crowd moving all set long, recorded live at Frequency Shift 014.",
+    youtubeId: "tj1IedEOPUU",
+    durationSeconds: 4448,
+    cover: {
+      src: "/media/sets/sean-vincent-014-1280.webp",
+      small: "/media/sets/sean-vincent-014-640.webp",
+    },
+  },
+  {
     slug: "balla-b2b-evander-014",
     artists: "Balla B2B Evander",
     eventSlug: "frequency-shift-014",

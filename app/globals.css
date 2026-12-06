@@ -1633,6 +1633,7 @@ select {
 
   .site-header {
     grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 0.75rem;
     min-height: 4.25rem;
     padding-left: max(var(--page-pad), env(safe-area-inset-left));
     padding-right: max(var(--page-pad), env(safe-area-inset-right));
@@ -1807,7 +1808,7 @@ select {
   }
 
   .wordmark__type {
-    width: clamp(8.25rem, 31vw, 9.75rem);
+    width: clamp(9rem, 42vw, 11rem);
   }
 
   .site-header.is-scrolled .wordmark__mark {
@@ -1815,7 +1816,7 @@ select {
   }
 
   .site-header.is-scrolled .wordmark__type {
-    width: clamp(7.9rem, 29vw, 9rem);
+    width: clamp(8.6rem, 39vw, 10rem);
   }
 
   .route-hero {
@@ -2167,7 +2168,7 @@ select {
   }
 
   .wordmark__type {
-    width: 7.65rem;
+    width: 9rem;
   }
 
   .mobile-nav__toggle {
@@ -4821,18 +4822,11 @@ html.has-room .home-section-index::before {
     var(--laser-cyan) 88%,
     transparent
   );
-  box-shadow:
-    0 0 4px var(--laser-pink),
-    0 0 14px color-mix(in srgb, var(--room-mix) 80%, transparent),
-    0 0 42px color-mix(in srgb, var(--room-mix) 55%, transparent),
-    0 0 90px color-mix(in srgb, var(--laser-pink) 30%, transparent);
-  opacity: 0.6;
+  box-shadow: 0 0 6px color-mix(in srgb, var(--laser-pink) 45%, transparent);
+  opacity: 0.45;
   transform: scaleY(0.6);
 }
 
-html.room-live .home-section-index::before {
-  animation: beat-line var(--room-bar-time) linear infinite;
-}
 
 html.has-room .home-section-index::after {
   background: radial-gradient(closest-side, #fff, color-mix(in srgb, var(--room-mix) 70%, transparent) 40%, transparent);
@@ -4841,7 +4835,7 @@ html.has-room .home-section-index::after {
   width: 9rem;
   right: auto;
   filter: blur(1px);
-  animation: room-run calc(var(--room-bar-time) * 2) linear infinite;
+  display: none;
 }
 
 @keyframes room-run {
@@ -4855,14 +4849,10 @@ html.has-room .home-section-index::after {
 
 html.has-room .home-section-index span:first-child {
   color: #ff9fd6;
-  text-shadow:
-    0 0 0.35em rgba(255, 31, 143, 0.9),
-    0 0 1.2em rgba(255, 31, 143, 0.5);
 }
 
 html.has-room .home-section-index span + span {
   color: #a9ecff;
-  text-shadow: 0 0 0.6em rgba(30, 200, 255, 0.7);
 }
 
 /* Headings: lit by the room, a pink rim that breathes with the sign. Their
@@ -4874,10 +4864,7 @@ html.has-room .home-memory__heading h2,
 html.has-room .home-manifesto h2 {
   color: #fff6fb;
   text-shadow:
-    0 0 1px rgba(255, 255, 255, 0.9),
-    0 0 0.08em rgba(255, 214, 240, 0.75),
-    0 0 0.32em rgba(235, 115, 193, calc(0.35 + 0.35 * var(--room-sign))),
-    0 0 0.9em rgba(197, 72, 240, 0.3),
+    0 0 0.5em rgba(235, 115, 193, 0.22),
     0 0.04em 0.6em rgba(0, 0, 0, 0.9);
 }
 
@@ -4888,9 +4875,7 @@ html.has-room .home-manifesto h2 span {
     0 0 1px #fff,
     0 0 0.05em #ffd0ec,
     0 0 0.14em var(--signal),
-    0 0 0.42em var(--signal),
-    0 0 0.9em rgba(197, 72, 240, 0.66),
-    0 0 1.8em rgba(255, 31, 143, 0.4);
+    0 0 0.5em rgba(197, 72, 240, 0.45);
 }
 
 /* a revealed heading's clip opens past its box, or it would cut the glow off at
@@ -4911,9 +4896,7 @@ html.has-room .home-event .empty-state {
     linear-gradient(180deg, rgba(14, 6, 18, 0.58), rgba(4, 3, 8, 0.72));
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    inset 0 0 2.5rem color-mix(in srgb, var(--room-mix) 10%, transparent),
-    0 0 0 1px color-mix(in srgb, var(--room-mix) 18%, transparent),
-    0 0 1.5rem color-mix(in srgb, var(--room-mix) 28%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--room-mix) 14%, transparent),
     0 2.5rem 6rem -1.5rem rgba(0, 0, 0, 0.85);
   -webkit-backdrop-filter: blur(18px) saturate(1.5);
   backdrop-filter: blur(18px) saturate(1.5);
@@ -4935,11 +4918,6 @@ html.has-room .home-event .empty-state::after {
   pointer-events: none;
 }
 
-html.room-live .home-event__content::after,
-html.room-live .home-manifesto__copy::after,
-html.room-live .home-event .empty-state::after {
-  animation: beat-pulse var(--room-bar-time) linear infinite;
-}
 
 html.has-room .home-manifesto__copy,
 html.has-room .home-event .empty-state {
@@ -4964,12 +4942,10 @@ html.has-room .home-event .empty-state {
   font-size: clamp(1.4rem, 2.4vw, 2rem);
   font-variation-settings: var(--display-axes);
   line-height: 1.2;
-  text-shadow: 0 0 0.4em rgba(235, 115, 193, 0.6);
 }
 
 html.has-room .home-event__facts dt {
   color: #8fe3ff;
-  text-shadow: 0 0 0.6em rgba(30, 200, 255, 0.6);
 }
 
 html.has-room .home-event__summary,
@@ -4982,9 +4958,7 @@ html.has-room .home-manifesto__copy p {
 html.has-room .home-event__visual {
   border: 1px solid rgba(255, 255, 255, 0.14);
   box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--room-mix) 35%, transparent),
-    0 0 1.2rem color-mix(in srgb, var(--room-mix) calc(40% + 30% * var(--room-lasers)), transparent),
-    0 0 6rem color-mix(in srgb, var(--signal) 28%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--room-mix) 25%, transparent),
     0 3rem 6rem -2rem rgba(0, 0, 0, 0.9);
   -webkit-box-reflect: below 1.4rem linear-gradient(transparent 62%, rgba(255, 255, 255, 0.2));
 }
@@ -5002,9 +4976,6 @@ html.has-room .home-event__visual:is(*, :hover, :focus-visible, .is-mobile-neon-
   animation: none;
 }
 
-html.room-live .home-event__visual:is(*, :hover, :focus-visible, .is-mobile-neon-active)::before {
-  animation: beat-hit var(--room-bar-time) linear infinite;
-}
 
 /* a beam crossing the poster's face, once a bar */
 html.has-room .home-event__visual::after,
@@ -5022,9 +4993,15 @@ html.has-room .home-memory__grid figure::after {
   background-size: 300% 100%;
   content: "";
   mix-blend-mode: screen;
-  opacity: calc(0.35 + 0.5 * var(--room-lasers));
+  opacity: 0;
   pointer-events: none;
   animation: room-scan calc(var(--room-bar-time) * 2) linear infinite;
+  animation-play-state: paused;
+}
+
+html.has-room .home-memory__grid figure:hover::after {
+  opacity: 1;
+  animation-play-state: running;
 }
 
 @keyframes room-scan {
@@ -5041,16 +5018,14 @@ html.has-room .home-event__visual:focus-visible {
   border-color: rgba(255, 190, 230, 0.6);
   box-shadow:
     0 0 0 1px var(--signal),
-    0 0 0.15rem #fff,
-    0 0 1.6rem color-mix(in srgb, var(--room-mix) 80%, transparent),
-    0 0 5rem color-mix(in srgb, var(--signal) 55%, transparent),
+    0 0 1.4rem color-mix(in srgb, var(--signal) 35%, transparent),
     0 3rem 6rem -2rem rgba(0, 0, 0, 0.9);
 }
 
 html.has-room .home-event__visual:hover::after,
 html.has-room .home-event__visual:focus-visible::after {
   opacity: 1;
-  animation-duration: calc(var(--room-bar-time) / 2);
+  animation-play-state: running;
 }
 
 /* Archive photos hang in the room: dark-edged prints, lit where the beams
@@ -5063,8 +5038,7 @@ html.has-room .home-memory__grid figure {
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 0.9rem;
   box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--room-mix) 22%, transparent),
-    0 0 1rem color-mix(in srgb, var(--room-mix) 30%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--room-mix) 16%, transparent),
     0 2rem 4rem -1.5rem rgba(0, 0, 0, 0.9);
   /* the glow on the beat is a layer of its own, outside the print: so the
      print no longer clips what is in it, and the photo keeps to its frame by
@@ -5094,9 +5068,6 @@ html.has-room .home-memory__grid figure::before {
   pointer-events: none;
 }
 
-html.room-live .home-memory__grid figure::before {
-  animation: beat-hit var(--room-bar-time) linear infinite;
-}
 
 html.has-room .home-memory__grid figure:nth-child(2n)::after {
   animation-delay: calc(var(--room-bar-time) * -0.5);
@@ -5114,9 +5085,7 @@ html.has-room .home-memory__grid figure:hover {
   border-color: rgba(160, 230, 255, 0.55);
   box-shadow:
     0 0 0 1px var(--laser-cyan),
-    0 0 0.12rem #fff,
-    0 0 1.8rem color-mix(in srgb, var(--laser-cyan) 70%, transparent),
-    0 0 4.5rem color-mix(in srgb, var(--room-mix) 50%, transparent);
+    0 0 1.4rem color-mix(in srgb, var(--laser-cyan) 35%, transparent);
 }
 
 /* Buttons. The main action is a lit tube: a pink tube inside smoked glass,
@@ -5152,13 +5121,7 @@ html.has-room.has-room .button--ghost:is(*, :hover, :focus-visible, .is-mobile-n
   box-shadow: 0 0 1.2rem rgba(30, 200, 255, 0.32);
 }
 
-html.room-live.has-room :is(.button--solid, .header-cta):is(*, :hover, :focus-visible, .is-active, .is-mobile-neon-active)::before {
-  animation: beat-pulse var(--room-bar-time) linear infinite;
-}
 
-html.room-live.has-room .button--ghost:is(*, :hover, :focus-visible, .is-mobile-neon-active)::before {
-  animation: beat-hit var(--room-bar-time) linear infinite;
-}
 
 html.has-room .button--solid,
 html.has-room .header-cta {
@@ -5171,12 +5134,9 @@ html.has-room .header-cta {
     0 0 0.3em rgba(255, 200, 236, 0.95),
     0 0 0.9em rgba(255, 31, 143, 0.8);
   box-shadow:
-    inset 0 0 0.35rem rgba(255, 220, 242, 0.85),
-    inset 0 0 1.4rem rgba(235, 115, 193, 0.5),
-    0 0 0.12rem #fff,
-    0 0 0.7rem rgba(255, 31, 143, 0.6),
-    0 0 2.2rem rgba(197, 72, 240, 0.38),
-    0 0 5rem rgba(235, 115, 193, 0.22);
+    inset 0 0 0.35rem rgba(255, 220, 242, 0.6),
+    inset 0 0 1.2rem rgba(235, 115, 193, 0.35),
+    0 0 0.8rem rgba(255, 31, 143, 0.35);
   -webkit-backdrop-filter: blur(10px) saturate(1.4);
   backdrop-filter: blur(10px) saturate(1.4);
 }
@@ -5193,11 +5153,9 @@ html.has-room .header-cta.is-active {
   color: #fff;
   box-shadow:
     inset 0 0 0.4rem #fff,
-    inset 0 0 1.6rem rgba(255, 150, 215, 0.75),
-    0 0 0.2rem #fff,
-    0 0 1.2rem rgba(255, 31, 143, 0.95),
-    0 0 3.2rem rgba(197, 72, 240, 0.7),
-    0 0 7rem rgba(255, 31, 143, 0.4);
+    inset 0 0 1.6rem rgba(255, 150, 215, 0.7),
+    0 0 1rem rgba(255, 31, 143, 0.7),
+    0 0 2.6rem rgba(197, 72, 240, 0.4);
   transform: translateY(-2px);
   animation: room-strike 620ms linear both;
 }
@@ -5242,13 +5200,10 @@ html.has-room .button--ghost {
       border-box,
     linear-gradient(rgba(170, 230, 255, 0.28), rgba(255, 160, 220, 0.28)) border-box;
   color: #e6f8ff;
-  text-shadow: 0 0 0.6em rgba(30, 200, 255, 0.65);
-  box-shadow:
-    0 0 0.6rem rgba(30, 200, 255, 0.22),
-    inset 0 0 1rem rgba(30, 200, 255, 0.12);
   -webkit-backdrop-filter: blur(10px) saturate(1.4);
   backdrop-filter: blur(10px) saturate(1.4);
   animation: room-lap calc(var(--room-bar-time) * 2) linear infinite;
+  animation-play-state: paused;
 }
 
 @keyframes room-lap {
@@ -5261,16 +5216,11 @@ html.has-room .button--ghost:hover,
 html.has-room .button--ghost:focus-visible {
   border-color: transparent;
   color: #fff;
-  text-shadow:
-    0 0 0.3em #fff,
-    0 0 0.9em var(--laser-cyan);
   box-shadow:
-    0 0 0.15rem #fff,
-    0 0 1.2rem rgba(30, 200, 255, 0.75),
-    0 0 3.5rem rgba(30, 200, 255, 0.4),
-    inset 0 0 1.4rem rgba(30, 200, 255, 0.3);
+    0 0 1.2rem rgba(30, 200, 255, 0.45),
+    inset 0 0 1.2rem rgba(30, 200, 255, 0.2);
   transform: translateY(-2px);
-  animation-duration: calc(var(--room-bar-time) / 2);
+  animation-play-state: running;
 }
 
 /* one focus ring everywhere in the room: a cyan beam */
@@ -5303,9 +5253,6 @@ html.has-room .home-manifesto .text-link {
     3rem 2px,
     100% 2px;
   color: #fff3fa;
-  text-shadow: 0 0 0.6em rgba(255, 31, 143, 0.6);
-  filter: drop-shadow(0 0 0.35rem rgba(255, 31, 143, 0.55));
-  animation: room-underline var(--room-bar-time) linear infinite;
 }
 
 @keyframes room-underline {
@@ -5322,9 +5269,7 @@ html.has-room .site-header.is-scrolled,
 html.has-room body:has(.home-hero.has-laser) .site-header:not(.is-scrolled) {
   border-bottom-color: transparent;
   background: rgba(4, 3, 8, calc(0.2 + 0.35 * min(1, var(--room-travel))));
-  box-shadow:
-    0 1px 0 color-mix(in srgb, var(--room-mix) 25%, transparent),
-    0 0.5rem 2rem -0.75rem color-mix(in srgb, var(--room-mix) 45%, transparent);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--room-mix) 18%, transparent);
   -webkit-backdrop-filter: blur(16px) saturate(1.5);
   backdrop-filter: blur(16px) saturate(1.5);
 }
@@ -5342,13 +5287,6 @@ html.has-room .site-header::after {
   pointer-events: none;
 }
 
-html.room-live .site-header::after {
-  animation: beat-hit var(--room-bar-time) linear infinite;
-}
-
-html.has-room .site-nav a {
-  text-shadow: 0 0 0.8em color-mix(in srgb, var(--room-mix) 55%, transparent);
-}
 
 html.has-room .home-hero__scroll {
   color: #bff0ff;
@@ -5371,10 +5309,6 @@ html.has-room .footer-brand .neon-lockup--footer {
 html.has-room .footer-bottom {
   border-top: 0;
   box-shadow: 0 -1px 0 color-mix(in srgb, var(--room-mix) 45%, transparent);
-}
-
-html.has-room .footer-links a {
-  text-shadow: 0 0 0.8em color-mix(in srgb, var(--room-mix) 55%, transparent);
 }
 
 /* Reveals by light: photos and the poster are found by a beam sweeping across
@@ -5431,21 +5365,15 @@ html.has-room .footer-links a {
 }
 
 /* The header's sign: the same neon tubes as the hero's, small. They strike on
-   as the page loads (the artwork's own flicker), then glow: a pale hot core,
-   pink round it, violet further out. In the laser room the glow breathes with
-   the sign's light. */
+   as the page loads (the artwork's own flicker), then rest lit. At this size a
+   wide glow only blurs the letters, so the tubes are brightened toward a hot
+   pale core and given one tight halo: sharp edges, still neon. */
 .wordmark__mark,
 .wordmark__type {
-  --sign-glow: 1;
   filter:
-    drop-shadow(0 0 0.05rem rgba(255, 224, 243, 0.85))
-    drop-shadow(0 0 calc(0.28rem * var(--sign-glow)) rgba(235, 115, 193, 0.8))
-    drop-shadow(0 0 calc(0.8rem * var(--sign-glow)) rgba(197, 72, 240, 0.42));
-}
-
-html.has-room .wordmark__mark,
-html.has-room .wordmark__type {
-  --sign-glow: calc(0.8 + 0.3 * var(--room-sign));
+    brightness(1.3)
+    drop-shadow(0 0 0.5px rgba(255, 232, 246, 0.9))
+    drop-shadow(0 0 3px rgba(235, 115, 193, 0.4));
 }
 
 /* the strike is played here, on the images, not by the artwork (whose own
@@ -5516,7 +5444,10 @@ html.has-room .wordmark__type {
 .wordmark:hover .wordmark__type,
 .wordmark:focus-visible .wordmark__mark,
 .wordmark:focus-visible .wordmark__type {
-  --sign-glow: 1.45;
+  filter:
+    brightness(1.45)
+    drop-shadow(0 0 0.5px rgba(255, 240, 250, 1))
+    drop-shadow(0 0 5px rgba(235, 115, 193, 0.55));
 }
 
 /* The other pages' rooms -------------------------------------------------------
@@ -5541,7 +5472,7 @@ html.has-room .wordmark__type {
 .room-stage {
   position: fixed;
   inset: 0 0 auto;
-  z-index: -1;
+  z-index: -2;
   height: 100lvh;
   overflow: hidden;
   pointer-events: none;
@@ -5604,24 +5535,16 @@ html.has-room .set__title,
 html.has-room .archive-summary {
   color: #fff6fb;
   text-shadow:
-    0 0 1px rgba(255, 255, 255, 0.9),
-    0 0 0.08em rgba(255, 214, 240, 0.75),
-    0 0 0.32em color-mix(in srgb, var(--room-mix) calc(40% + 30% * var(--room-sign)), transparent),
-    0 0 0.9em color-mix(in srgb, var(--laser-pink) 32%, transparent),
+    0 0 0.5em color-mix(in srgb, var(--laser-pink) 22%, transparent),
     0 0.04em 0.6em rgba(0, 0, 0, 0.9);
 }
 
 html.has-room .archive-summary {
-  text-shadow:
-    0 0 0.4em color-mix(in srgb, var(--room-mix) 45%, transparent),
-    0 0.04em 0.6em rgba(0, 0, 0, 0.9);
+  text-shadow: 0 0.04em 0.6em rgba(0, 0, 0, 0.9);
 }
 
 html.has-room .page-shell .eyebrow {
   color: color-mix(in srgb, var(--laser-pink) 55%, #fff);
-  text-shadow:
-    0 0 0.35em color-mix(in srgb, var(--laser-pink) 90%, transparent),
-    0 0 1.2em color-mix(in srgb, var(--laser-pink) 50%, transparent);
 }
 
 html.has-room .page-intro {
@@ -5632,7 +5555,6 @@ html.has-room .page-intro {
 html.has-room .detail-meta dt,
 html.has-room .archive-provenance dt {
   color: color-mix(in srgb, var(--laser-cyan) 60%, #fff);
-  text-shadow: 0 0 0.6em color-mix(in srgb, var(--laser-cyan) 60%, transparent);
 }
 
 /* Panels: the pages' reading and their facts sit on smoked glass, its edge in
@@ -5652,9 +5574,7 @@ html.has-room .archive-detail-layout > aside {
     linear-gradient(180deg, rgba(14, 6, 18, 0.78), rgba(4, 3, 8, 0.86));
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.1),
-    inset 0 0 2.5rem color-mix(in srgb, var(--room-mix) 8%, transparent),
-    0 0 0 1px color-mix(in srgb, var(--room-mix) 18%, transparent),
-    0 0 1.5rem color-mix(in srgb, var(--room-mix) 24%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--room-mix) 14%, transparent),
     0 2.5rem 6rem -1.5rem rgba(0, 0, 0, 0.85);
 }
 
@@ -5675,14 +5595,6 @@ html.has-room .archive-detail-layout > aside::after {
   pointer-events: none;
 }
 
-html.room-live .page-shell .prose::after,
-html.room-live .page-shell .empty-state::after,
-html.room-live .past-events__list::after,
-html.room-live .detail-grid > aside::after,
-html.room-live .archive-detail-hero .detail-meta::after,
-html.room-live .archive-detail-layout > aside::after {
-  animation: beat-pulse var(--room-bar-time) linear infinite;
-}
 
 html.has-room .page-shell .empty-state {
   color: #fff3fa;
@@ -5716,12 +5628,9 @@ html.has-room .archive-detail-layout::before {
     var(--laser-cyan) 88%,
     transparent
   );
-  box-shadow:
-    0 0 4px var(--laser-pink),
-    0 0 14px color-mix(in srgb, var(--room-mix) 80%, transparent),
-    0 0 42px color-mix(in srgb, var(--room-mix) 55%, transparent);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--laser-pink) 45%, transparent);
   content: "";
-  opacity: 0.6;
+  opacity: 0.45;
   pointer-events: none;
   transform: scaleY(0.6);
 }
@@ -5730,11 +5639,6 @@ html.has-room .page-shell > .eyebrow + .detail-grid::before {
   content: none;
 }
 
-html.room-live .page-shell .section--rule::before,
-html.room-live .page-shell > .detail-grid::before,
-html.room-live .archive-detail-layout::before {
-  animation: beat-line var(--room-bar-time) linear infinite;
-}
 
 /* Cards: prints and posters hung in the room, their edges in its colour and
    their glow on the beat (a layer of its own, in place of the older hover
@@ -5743,8 +5647,7 @@ html.has-room .event-card,
 html.has-room .archive-card > a {
   border-color: rgba(255, 255, 255, 0.14);
   box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--room-mix) 32%, transparent),
-    0 0 1.2rem color-mix(in srgb, var(--room-mix) 38%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--room-mix) 20%, transparent),
     0 3rem 6rem -2rem rgba(0, 0, 0, 0.9);
 }
 
@@ -5760,10 +5663,6 @@ html.has-room .archive-card > a:is(*, :hover, :focus-visible, .is-mobile-neon-ac
   animation: none;
 }
 
-html.room-live .event-card:is(*, :hover, :focus-within, .is-mobile-neon-active)::before,
-html.room-live .archive-card > a:is(*, :hover, :focus-visible, .is-mobile-neon-active)::before {
-  animation: beat-hit var(--room-bar-time) linear infinite;
-}
 
 html.has-room .event-card:hover,
 html.has-room .event-card:focus-within,
@@ -5772,9 +5671,7 @@ html.has-room .archive-card > a:focus-visible {
   border-color: rgba(255, 190, 230, 0.6);
   box-shadow:
     0 0 0 1px var(--laser-pink),
-    0 0 0.15rem #fff,
-    0 0 1.6rem color-mix(in srgb, var(--room-mix) 80%, transparent),
-    0 0 5rem color-mix(in srgb, var(--laser-pink) 45%, transparent),
+    0 0 1.4rem color-mix(in srgb, var(--laser-pink) 35%, transparent),
     0 3rem 6rem -2rem rgba(0, 0, 0, 0.9);
 }
 
@@ -5783,8 +5680,7 @@ html.has-room .archive-gallery figure,
 html.has-room .archive-films video {
   border: 1px solid rgba(255, 255, 255, 0.1);
   box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--room-mix) 22%, transparent),
-    0 0 1rem color-mix(in srgb, var(--room-mix) 28%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--room-mix) 16%, transparent),
     0 2rem 4rem -1.5rem rgba(0, 0, 0, 0.9);
 }
 
@@ -5797,7 +5693,7 @@ html.has-room .archive-films video {
 .room-host {
   position: fixed;
   inset: 0 0 auto;
-  z-index: -1;
+  z-index: -2;
   height: 100lvh;
   overflow: hidden;
   pointer-events: none;
@@ -6351,17 +6247,17 @@ html.has-room .set-player {
 }
 
 /* The other pages are for reading, so they are calmer than the home page (their
-   rooms are too: see components/laser-room/rooms.ts). Their panels, lines and
-   cards keep a steady glow instead of pulsing on the beat. */
+   rooms are too: see components/laser-room/rooms.ts). Nothing on any page pulses
+   on the beat now; their panels and cards keep no glow layer at rest. */
 html.room-live:not([data-room="home"]) :is(.page-shell .prose, .page-shell .empty-state, .past-events__list, .detail-grid > aside, .archive-detail-hero .detail-meta, .archive-detail-layout > aside)::after,
 html.room-live:not([data-room="home"]) :is(.event-card, .archive-card > a):is(*, :hover, :focus-within, :focus-visible, .is-mobile-neon-active)::before {
   animation: none;
-  opacity: 0.3;
+  opacity: 0;
 }
 
 html.room-live:not([data-room="home"]) :is(.page-shell .section--rule, .page-shell > .detail-grid, .archive-detail-layout)::before {
   animation: none;
-  opacity: 0.6;
+  opacity: 0.45;
 }
 
 /* Glass, the buttons' way ------------------------------------------------------
@@ -6373,29 +6269,22 @@ html.room-live:not([data-room="home"]) :is(.page-shell .section--rule, .page-she
 :root {
   --glass-rim: linear-gradient(
     135deg,
-    #ffa8db,
-    rgba(255, 190, 230, 0.32) 30%,
-    rgba(170, 230, 255, 0.24) 68%,
-    #8fe3ff
+    rgba(255, 168, 219, 0.6),
+    rgba(255, 190, 230, 0.18) 30%,
+    rgba(170, 230, 255, 0.14) 68%,
+    rgba(143, 227, 255, 0.5)
   );
   --glass-sheen-pink: radial-gradient(110% 80% at 10% -15%, rgba(255, 120, 200, 0.3), transparent 58%);
   --glass-sheen-cyan: radial-gradient(90% 70% at 100% 115%, rgba(30, 200, 255, 0.22), transparent 62%);
   --glass-base: linear-gradient(180deg, rgba(26, 6, 30, 0.74), rgba(6, 3, 12, 0.84));
   --glass-glow:
-    inset 0 1px 0 rgba(255, 236, 248, 0.38),
-    inset 0 0 1.6rem rgba(235, 115, 193, 0.18),
-    inset 0 -0.8rem 2rem -1rem rgba(30, 200, 255, 0.22),
-    0 0 0.1rem rgba(255, 220, 242, 0.6),
-    -0.5rem -0.4rem 1.6rem -0.4rem rgba(255, 31, 143, 0.42),
-    0.5rem 0.4rem 1.6rem -0.4rem rgba(30, 200, 255, 0.34),
-    0 0 3.5rem rgba(197, 72, 240, 0.16);
+    inset 0 1px 0 rgba(255, 236, 248, 0.22),
+    inset 0 -0.8rem 2rem -1rem rgba(30, 200, 255, 0.1);
   /* for photographs and cards, whose pictures would cover a painted rim: a pink
-     edge up and to the left, a cyan one down and to the right, glowing out */
+     edge up and to the left, a cyan one down and to the right; no glow at rest */
   --glass-edges:
-    -1px -1px 0 #ffa8db,
-    1px 1px 0 #8fe3ff,
-    -0.5rem -0.4rem 1.6rem -0.4rem rgba(255, 31, 143, 0.5),
-    0.5rem 0.4rem 1.6rem -0.4rem rgba(30, 200, 255, 0.42);
+    -1px -1px 0 rgba(255, 168, 219, 0.55),
+    1px 1px 0 rgba(143, 227, 255, 0.45);
 }
 
 html.has-room
@@ -6433,10 +6322,8 @@ html.has-room :is(.event-card:hover, .event-card:focus-within, .archive-card > a
   box-shadow:
     -1px -1px 0 #ffa8db,
     1px 1px 0 #8fe3ff,
-    0 0 0.15rem #fff,
-    -0.5rem -0.5rem 2rem -0.4rem rgba(255, 31, 143, 0.75),
-    0.5rem 0.5rem 2rem -0.4rem rgba(30, 200, 255, 0.6),
-    0 0 5rem rgba(197, 72, 240, 0.3),
+    -0.5rem -0.5rem 1.6rem -0.6rem rgba(255, 31, 143, 0.45),
+    0.5rem 0.5rem 1.6rem -0.6rem rgba(30, 200, 255, 0.35),
     0 3rem 6rem -2rem rgba(0, 0, 0, 0.9);
 }
 
@@ -6653,4 +6540,396 @@ html:not(.has-room) .glint {
 .glint__outer-far {
   --size: 11rem;
   background: radial-gradient(closest-side, rgba(54, 204, 255, 0.5), rgba(54, 204, 255, 0.1) 55%, transparent);
+}
+
+/* ---------- The haze below the hero (public/after-hero-haze.js) ----------
+   Pink smoke with a few laser beams that strike on as each section comes into
+   view. It sits just above the laser room (z-index -2) and under the page, and
+   fades up over the room as the visitor scrolls past the first screen: the room
+   keeps the hero, the haze takes the rest. */
+.after-hero-haze {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  display: block;
+  width: 100%;
+  height: 100lvh;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* the home page's room is its hero's fixed stage (z-index 0), with the sections
+   above it (z-index 1): the haze joins the stage's layer, painted after it */
+body:has(.home-hero) .after-hero-haze {
+  z-index: 0;
+}
+
+/* once the haze has fully covered the room, the room need not be composited */
+html.haze-full :is(.room-host, .room-stage, .home-hero__stage) {
+  visibility: hidden;
+}
+
+/* The top bar never lets the Next event button sit over the name: the name
+   takes only the room its column has, shrinking to fit rather than running
+   under the button (a phone with larger text, a narrow screen); and between
+   phone and computer widths, where the page names are in the bar too, the
+   name steps back to the FS mark alone. */
+.site-header .wordmark {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.site-header .wordmark__mark {
+  flex: none;
+}
+
+.site-header .wordmark__type {
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+@media (761px <= width < 980px) {
+  .site-header .wordmark__type {
+    display: none;
+  }
+}
+
+/* Paragraphs: Fraunces, the headings' family, set as a reading serif (low
+   softness, no wonky letters, a slightly lighter weight than the headings),
+   a little larger and with more air between lines, so reading on the dark
+   smoke feels like a printed page. Labels, buttons and subheads keep their
+   own faces. */
+:root {
+  --font-text: var(--font-display);
+  --text-axes: "SOFT" 30, "WONK" 0, "opsz" 14;
+}
+
+/* Reading text: plain paragraphs (classed paragraphs are labels, kickers,
+   dates or display lines with faces of their own) and the named summaries.
+   Their weight stays zero-specificity, so a lead paragraph keeps its emphasis. */
+html :is(p:not([class]), .page-intro, .prose li, dd, .home-event__summary, .archive-card__summary, .route-hero__body:not(.home-hero__mantra)) {
+  font-family: var(--font-text);
+  font-variation-settings: var(--text-axes);
+  font-size: 1.08em;
+  line-height: 1.6;
+  letter-spacing: 0.003em;
+  font-kerning: normal;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+:where(p:not([class]), .page-intro, .prose li, dd, .home-event__summary, .archive-card__summary, .route-hero__body) {
+  font-weight: 360;
+}
+
+html.has-room :is(p:not([class]), .page-intro, .prose li, dd, .home-event__summary, .archive-card__summary, .route-hero__body:not(.home-hero__mantra)) {
+  color: rgba(255, 246, 251, 0.9);
+}
+
+/* The countdown to the next announcement (components/announcement-countdown.tsx):
+   one glass panel like the empty line it stands in for, a date label, a short
+   heading and the time left in DM Mono, in the winter's ice white. No glow:
+   the numbers changing are its movement. */
+.countdown {
+  display: grid;
+  gap: 0.9rem;
+  font-size: 1rem;
+}
+
+.event-grid > .countdown {
+  grid-column: 1 / -1;
+  max-width: 40rem;
+}
+
+.countdown__label {
+  margin: 0;
+  color: #bfeaff;
+  font: 500 0.72rem/1 var(--font-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.countdown__heading {
+  margin: 0;
+  color: #fff6fb;
+  font-family: var(--font-display);
+  font-size: clamp(1.6rem, 3.2vw, 2.3rem);
+  font-variation-settings: var(--display-axes);
+  font-weight: 500;
+  line-height: 1.1;
+}
+
+.countdown__clock {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(0.5rem, 2vw, 1rem);
+  max-width: 28rem;
+  margin: 0.3rem 0 0;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(191, 234, 255, 0.16);
+}
+
+.countdown__unit {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.countdown__unit b {
+  color: #eef9ff;
+  font: 500 clamp(1.8rem, 6vw, 2.8rem)/1 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.countdown__unit small {
+  color: rgba(238, 249, 255, 0.5);
+  font: 400 0.62rem/1 var(--font-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+/* The top menu, quieter: "Next event" is a thin pink outline rather than a solid pink block, and the page names sit
+   a little softer so the current page stands out (computer and phone). */
+.header-cta,
+html.has-room .header-cta {
+  min-height: 2.2rem;
+  padding: 0.45rem 0.9rem;
+  border-color: rgba(235, 115, 193, 0.55);
+  background: transparent;
+  color: #ffd9f1;
+  box-shadow: none;
+}
+
+.header-cta:hover,
+.header-cta:focus-visible,
+.header-cta.is-active,
+html.has-room .header-cta:hover,
+html.has-room .header-cta:focus-visible,
+html.has-room .header-cta.is-active {
+  background: rgba(235, 115, 193, 0.12);
+}
+
+.site-nav a {
+  color: rgba(255, 255, 255, 0.55);
+  font-weight: 600;
+}
+
+.site-nav a.is-active {
+  color: #fff;
+}
+
+/* The home page's highlight: one night shown off in five of its photographs (the first one large), beside the
+   night's facts. Its section borrows the next event's layout and panel (app/page.tsx). */
+.home-highlight__mosaic {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(3, clamp(7rem, 12vw, 11rem));
+  gap: clamp(0.5rem, 1vw, 0.8rem);
+  text-decoration: none;
+}
+
+.home-highlight__mosaic figure {
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid rgba(242, 239, 233, 0.14);
+  border-radius: 0.75rem;
+  background: var(--panel);
+}
+
+.home-highlight__mosaic figure:first-child {
+  grid-column: span 2;
+  grid-row: span 2;
+}
+
+.home-highlight__mosaic figure:nth-child(4) {
+  grid-column: span 2;
+}
+
+.home-highlight__mosaic img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: saturate(0.85) contrast(1.04);
+  transition:
+    filter 500ms ease,
+    transform 700ms var(--motion-ease);
+}
+
+.home-highlight__mosaic:hover img,
+.home-highlight__mosaic:focus-visible img {
+  filter: saturate(1) contrast(1.04);
+  transform: scale(1.03);
+}
+
+/* The reel: a long strip of photographs from every other night, drifting slowly from one end to the other and back.
+   It stops while the pointer is on it; with reduced motion it stays still and scrolls sideways by hand. */
+.home-reel {
+  margin-inline: calc(var(--content-pad) * -1);
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent);
+}
+
+.home-reel__track {
+  display: flex;
+  gap: clamp(0.6rem, 1vw, 0.9rem);
+  width: max-content;
+  padding-inline: var(--content-pad);
+  animation: home-reel 70s ease-in-out infinite alternate;
+}
+
+.home-reel:hover .home-reel__track {
+  animation-play-state: paused;
+}
+
+.home-reel img {
+  display: block;
+  width: auto;
+  height: clamp(11rem, 20vw, 17rem);
+  border: 1px solid rgba(242, 239, 233, 0.14);
+  border-radius: 0.75rem;
+  filter: saturate(0.85) contrast(1.04);
+}
+
+@keyframes home-reel {
+  to {
+    transform: translateX(calc(-100% + 100vw));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-reel {
+    overflow-x: auto;
+  }
+
+  .home-reel__track {
+    animation: none;
+  }
+}
+
+@media (width <= 760px) {
+  .home-highlight__mosaic {
+    grid-template-rows: repeat(3, 6.5rem);
+  }
+
+  .home-reel img {
+    height: 10rem;
+  }
+}
+
+/* Darker, so the lasers do the lighting ---------------------------------------
+   The glass is smoked nearly black, with only a trace of its pink and cyan sheen,
+   so a beam or the smoke behind a panel shows through it instead of the panel
+   glowing on its own. Photographs rest a little dim and come up to full when you
+   reach for them, the way a beam finds them. Reading text steps down from white. */
+:root {
+  --glass-rim: linear-gradient(
+    135deg,
+    rgba(255, 168, 219, 0.36),
+    rgba(255, 190, 230, 0.1) 30%,
+    rgba(170, 230, 255, 0.08) 68%,
+    rgba(143, 227, 255, 0.3)
+  );
+  --glass-sheen-pink: radial-gradient(110% 80% at 10% -15%, rgba(255, 120, 200, 0.12), transparent 58%);
+  --glass-sheen-cyan: radial-gradient(90% 70% at 100% 115%, rgba(30, 200, 255, 0.09), transparent 62%);
+  --glass-base: linear-gradient(180deg, rgba(12, 8, 14, 0.76), rgba(4, 3, 7, 0.86));
+  --glass-glow:
+    inset 0 1px 0 rgba(255, 236, 248, 0.12),
+    inset 0 -0.8rem 2rem -1rem rgba(30, 200, 255, 0.05);
+}
+
+html.has-room :is(.home-highlight__mosaic img, .home-reel img, .archive-card img, .event-card img, .archive-gallery img) {
+  filter: saturate(0.82) contrast(1.06) brightness(0.84);
+  transition: filter 500ms ease, transform 700ms var(--motion-ease);
+}
+
+html.has-room
+  :is(
+    .home-highlight__mosaic:hover img,
+    .home-highlight__mosaic:focus-visible img,
+    .home-reel img:hover,
+    .archive-card > a:hover img,
+    .archive-card > a:focus-visible img,
+    .event-card:hover img,
+    .archive-gallery figure:hover img
+  ) {
+  filter: saturate(1) contrast(1.04) brightness(1);
+}
+
+html.has-room :is(p:not([class]), .page-intro, .prose li, dd, .home-event__summary, .archive-card__summary, .route-hero__body:not(.home-hero__mantra)) {
+  color: rgba(244, 236, 242, 0.8);
+}
+
+.home-highlight .home-event__content h2 {
+  text-wrap: balance;
+}
+
+@media (width <= 760px) {
+  .home-highlight .home-event__content h2 {
+    font-size: clamp(2.3rem, 10.5vw, 3.6rem);
+  }
+}
+
+/* Grit ------------------------------------------------------------------------
+   Film grain: a fine grain over the whole site, shifting a few times a second
+   like film or a photocopied flyer (still with reduced motion). Drawn once as a
+   small tile and only moved, so it costs almost nothing. */
+body::after {
+  position: fixed;
+  inset: -50%;
+  z-index: 300;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  content: "";
+  opacity: 0.16;
+  mix-blend-mode: overlay;
+  pointer-events: none;
+  animation: film-grain 0.7s steps(1) infinite;
+}
+
+@keyframes film-grain {
+  0% { transform: translate(0, 0); }
+  17% { transform: translate(-7%, 4%); }
+  33% { transform: translate(5%, -9%); }
+  50% { transform: translate(-11%, -3%); }
+  67% { transform: translate(9%, 7%); }
+  83% { transform: translate(-4%, 11%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body::after {
+    animation: none;
+  }
+}
+
+/* Concrete panels: the laser room's own concrete pressed faintly into the glass
+   of the panels, the cards and the top menu. */
+html.has-room
+  :is(
+    .home-event__content,
+    .home-manifesto__copy,
+    .home-event .empty-state,
+    .page-shell .prose,
+    .page-shell .empty-state,
+    .past-events__list,
+    .detail-grid > aside,
+    .archive-detail-hero .detail-meta,
+    .archive-detail-layout > aside
+  ) {
+  background:
+    url("/media/laser-room/floor-albedo-phone.webp") center / 420px padding-box,
+    var(--glass-sheen-pink) padding-box,
+    var(--glass-sheen-cyan) padding-box,
+    var(--glass-base) padding-box,
+    var(--glass-rim) border-box;
+  background-blend-mode: soft-light, normal, normal, normal, normal;
+}
+
+html .site-header,
+html .site-header.is-scrolled,
+html.has-room .site-header.is-scrolled,
+html.has-room :is(.event-card, .archive-card > a) {
+  background-image: url("/media/laser-room/floor-albedo-phone.webp");
+  background-size: 420px;
+  background-blend-mode: soft-light;
 }

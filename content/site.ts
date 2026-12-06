@@ -24,3 +24,16 @@ export const footerNavigation = [
   { label: "Privacy", href: "/privacy" },
   { label: "Terms", href: "/terms" },
 ] as const;
+
+// The next announcement: a countdown on the home and Events pages, with no event name or details, until the moment
+// passes. After it, the pages' plain empty lines come back on their own (public/announcement-countdown.js), so
+// nothing stale is left at zero. Midnight on Christmas Day, Ottawa time. Set to null to take the countdown away.
+export const nextAnnouncement: { at: string; dateLabel: string; heading: string } | null = {
+  at: "2026-12-25T00:00:00-05:00",
+  dateLabel: "Dec 25",
+  heading: "Something cold is coming.",
+};
+
+// Winter on the site: snow drifting through the smoke below the hero, and the lasers there in ice blue and white
+// (public/after-hero-haze.js). Set to false when the season is over.
+export const winter = true;

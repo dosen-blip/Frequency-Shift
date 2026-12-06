@@ -149,6 +149,279 @@ const eject: Draw = (c, x, y, w, h) => {
   tube(c, h, T);
 };
 
+// ---------- TEMPORARY: other signs to compare on the practice site (public/try-signs.js picks one; remove once chosen)
+
+/** a heart's outline, `s` tall, centred on cx, cy (the classic curve, sampled) */
+function heartPath(c: CanvasRenderingContext2D, cx: number, cy: number, s: number) {
+  const k = s / 29;
+  c.beginPath();
+  for (let i = 0; i <= 240; i++) {
+    const t = (i / 240) * Math.PI * 2;
+    const X = 16 * Math.sin(t) ** 3;
+    const Y = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+    const px = cx + X * k;
+    const py = cy - (Y + 2.5) * k;
+    if (i) c.lineTo(px, py);
+    else c.moveTo(px, py);
+  }
+  c.closePath();
+}
+
+/** Events: a calendar page, its two rings, and the night circled */
+const calendar: Draw = (c, x, y, w, h) => {
+  const i = (h * T) / 2;
+  c.beginPath();
+  c.roundRect(x + i, y + h * 0.14, w - i * 2, h * 0.86 - i, h * 0.09);
+  tube(c, h, T);
+  c.beginPath();
+  c.moveTo(x + i, y + h * 0.38);
+  c.lineTo(x + w - i, y + h * 0.38);
+  for (const rx of [0.3, 0.7]) {
+    c.moveTo(x + w * rx, y + i);
+    c.lineTo(x + w * rx, y + h * 0.25);
+  }
+  tube(c, h, T);
+  c.beginPath();
+  c.arc(x + w * 0.64, y + h * 0.66, h * 0.13, 0, Math.PI * 2);
+  tube(c, h, T * 0.8);
+  c.beginPath();
+  c.arc(x + w * 0.3, y + h * 0.66, h * 0.045, 0, Math.PI * 2);
+  c.fill();
+};
+
+/** Events: a ticket, notched on both sides, torn along a dotted line */
+const ticket: Draw = (c, x, y, w, h) => {
+  const i = (h * T) / 2;
+  const n = h * 0.15;
+  const l = x + i;
+  const r = x + w - i;
+  const t = y + i;
+  const b = y + h - i;
+  const m = y + h / 2;
+  c.beginPath();
+  c.moveTo(l, t);
+  c.lineTo(r, t);
+  c.lineTo(r, m - n);
+  c.arc(r, m, n, -Math.PI / 2, Math.PI / 2, true);
+  c.lineTo(r, b);
+  c.lineTo(l, b);
+  c.lineTo(l, m + n);
+  c.arc(l, m, n, Math.PI / 2, -Math.PI / 2, true);
+  c.closePath();
+  tube(c, h, T);
+  const px = x + w * 0.7;
+  for (let k = 0; k < 5; k++) {
+    c.beginPath();
+    c.arc(px, y + h * (0.2 + k * 0.15), h * 0.035, 0, Math.PI * 2);
+    c.fill();
+  }
+  // a star on the stub
+  c.beginPath();
+  const sx = x + w * 0.85;
+  for (let k = 0; k < 10; k++) {
+    const a = -Math.PI / 2 + (k * Math.PI) / 5;
+    const rr = k % 2 ? h * 0.07 : h * 0.17;
+    c.lineTo(sx + Math.cos(a) * rr, m + Math.sin(a) * rr);
+  }
+  c.closePath();
+  tube(c, h, T * 0.7);
+  // two lines of print on the ticket
+  c.beginPath();
+  c.moveTo(x + w * 0.16, y + h * 0.4);
+  c.lineTo(x + w * 0.56, y + h * 0.4);
+  c.moveTo(x + w * 0.16, y + h * 0.6);
+  c.lineTo(x + w * 0.44, y + h * 0.6);
+  tube(c, h, T * 0.8);
+};
+
+/** Events: a disco ball on its chain, with a glint */
+const discoBall: Draw = (c, x, y, w, h) => {
+  const i = (h * T) / 2;
+  const r = h * 0.36;
+  const cx = x + w * 0.45;
+  const cy = y + h - r - i;
+  c.beginPath();
+  c.moveTo(cx, y + i);
+  c.lineTo(cx, cy - r);
+  tube(c, h, T * 0.7);
+  c.beginPath();
+  c.arc(cx, cy, r, 0, Math.PI * 2);
+  tube(c, h, T);
+  for (const k of [-0.5, 0, 0.5]) {
+    c.beginPath();
+    c.ellipse(cx, cy + k * r, r * Math.sqrt(1 - k * k), r * 0.16, 0, 0, Math.PI * 2);
+    tube(c, h, T * 0.55);
+  }
+  for (const rx of [0.38, 0.78]) {
+    c.beginPath();
+    c.ellipse(cx, cy, r * rx, r, 0, 0, Math.PI * 2);
+    tube(c, h, T * 0.55);
+  }
+  const gx = cx + r * 1.15;
+  const gy = cy - r * 0.95;
+  const g = h * 0.14;
+  c.beginPath();
+  c.moveTo(gx, gy - g);
+  c.quadraticCurveTo(gx, gy, gx + g * 0.75, gy);
+  c.quadraticCurveTo(gx, gy, gx, gy + g);
+  c.quadraticCurveTo(gx, gy, gx - g * 0.75, gy);
+  c.quadraticCurveTo(gx, gy, gx, gy - g);
+  c.fill();
+};
+
+/** Archive: a strip of film, three frames between its sprocket holes */
+const filmStrip: Draw = (c, x, y, w, h) => {
+  const i = (h * T) / 2;
+  c.beginPath();
+  c.roundRect(x + i, y + i, w - i * 2, h - i * 2, h * 0.06);
+  tube(c, h, T);
+  for (let f = 0; f < 3; f++) {
+    const fx = x + w * 0.07 + f * w * 0.295;
+    c.beginPath();
+    c.roundRect(fx, y + h * 0.27, w * 0.27, h * 0.46, h * 0.04);
+    tube(c, h, T * 0.8);
+  }
+  for (let k = 0; k < 9; k++) {
+    const hx = x + w * (0.07 + k * 0.108);
+    for (const hy of [0.08, 0.84]) {
+      c.beginPath();
+      c.roundRect(hx, y + h * hy, w * 0.045, h * 0.08, h * 0.015);
+      c.fill();
+    }
+  }
+};
+
+/** Archive: a camera, its lens ringed twice, the flash lit */
+const camera: Draw = (c, x, y, w, h) => {
+  const i = (h * T) / 2;
+  c.beginPath();
+  c.moveTo(x + w * 0.32, y + h * 0.24);
+  c.lineTo(x + w * 0.38, y + i);
+  c.lineTo(x + w * 0.62, y + i);
+  c.lineTo(x + w * 0.68, y + h * 0.24);
+  tube(c, h, T);
+  c.beginPath();
+  c.roundRect(x + i, y + h * 0.24, w - i * 2, h * 0.76 - i, h * 0.1);
+  tube(c, h, T);
+  c.beginPath();
+  c.arc(x + w / 2, y + h * 0.6, h * 0.24, 0, Math.PI * 2);
+  tube(c, h, T);
+  c.beginPath();
+  c.arc(x + w / 2, y + h * 0.6, h * 0.11, 0, Math.PI * 2);
+  tube(c, h, T * 0.8);
+  c.beginPath();
+  c.arc(x + w * 0.16, y + h * 0.4, h * 0.045, 0, Math.PI * 2);
+  c.fill();
+};
+
+/** Archive: two instant photos, one tipped behind the other */
+const polaroids: Draw = (c, x, y, w, h) => {
+  const fw = h * 0.68;
+  const fh = h * 0.82;
+  const frame = (cx: number, cy: number, a: number) => {
+    c.save();
+    c.translate(cx, cy);
+    c.rotate(a);
+    c.beginPath();
+    c.roundRect(-fw / 2, -fh / 2, fw, fh, h * 0.03);
+    tube(c, h, T);
+    c.beginPath();
+    c.roundRect(-fw / 2 + h * 0.08, -fh / 2 + h * 0.08, fw - h * 0.16, fh * 0.62, h * 0.02);
+    tube(c, h, T * 0.7);
+    c.restore();
+  };
+  frame(x + w * 0.36, y + h * 0.5, -0.2);
+  frame(x + w * 0.64, y + h * 0.5, 0.12);
+};
+
+/** About: a heart, a heartbeat running through it */
+const heartbeat: Draw = (c, x, y, w, h) => {
+  const i = (h * T) / 2;
+  const cx = x + w / 2;
+  const m = y + h * 0.5;
+  heartPath(c, cx, y + h / 2, h - i * 2);
+  tube(c, h, T);
+  const pts: [number, number][] = [
+    [x + i, m], [cx - h * 0.34, m], [cx - h * 0.26, m - h * 0.08], [cx - h * 0.19, m], [cx - h * 0.1, m],
+    [cx - h * 0.04, m - h * 0.34], [cx + h * 0.05, m + h * 0.3], [cx + h * 0.12, m], [cx + h * 0.22, m],
+    [cx + h * 0.29, m - h * 0.08], [cx + h * 0.36, m], [x + w - i, m],
+  ];
+  c.beginPath();
+  pts.forEach(([px, py], k) => (k ? c.lineTo(px, py) : c.moveTo(px, py)));
+  tube(c, h, T * 0.8);
+};
+
+/** About: a house with a heart in it (for the love of house) */
+const loveHouse: Draw = (c, x, y, w, h) => {
+  const i = (h * T) / 2;
+  c.beginPath();
+  c.moveTo(x + i, y + h * 0.46);
+  c.lineTo(x + w / 2, y + i);
+  c.lineTo(x + w - i, y + h * 0.46);
+  tube(c, h, T);
+  c.beginPath();
+  c.moveTo(x + w * 0.17, y + h * 0.33);
+  c.lineTo(x + w * 0.17, y + h - i);
+  c.lineTo(x + w * 0.83, y + h - i);
+  c.lineTo(x + w * 0.83, y + h * 0.33);
+  tube(c, h, T);
+  heartPath(c, x + w / 2, y + h * 0.67, h * 0.33);
+  tube(c, h, T * 0.85);
+};
+
+/** About: a speaker stack, two cabinets side by side */
+const speakers: Draw = (c, x, y, w, h) => {
+  const i = (h * T) / 2;
+  const cw = (w - i * 2) / 2 - h * 0.04;
+  for (const left of [x + i, x + w - i - cw]) {
+    const cx = left + cw / 2;
+    c.beginPath();
+    c.roundRect(left, y + i, cw, h - i * 2, h * 0.06);
+    tube(c, h, T);
+    c.beginPath();
+    c.arc(cx, y + h * 0.27, h * 0.1, 0, Math.PI * 2);
+    tube(c, h, T * 0.8);
+    c.beginPath();
+    c.arc(cx, y + h * 0.65, Math.min(cw * 0.36, h * 0.22), 0, Math.PI * 2);
+    tube(c, h, T);
+    c.beginPath();
+    c.arc(cx, y + h * 0.65, h * 0.06, 0, Math.PI * 2);
+    c.fill();
+  }
+};
+
+/** behind the real mirror ball (components/laser-room/disco-ball.ts): only a small glow, so the room still has a
+ * light on its wall there */
+const ballGlow: Draw = (c, x, y, w, h) => {
+  c.beginPath();
+  c.arc(x + w / 2, y + h * 0.55, h * 0.06, 0, Math.PI * 2);
+  c.fill();
+};
+
+const TRY_SIGNS: Partial<Record<RoomName, [Draw, number][]>> = {
+  events: [[calendar, 1.05], [ticket, 1.9], [discoBall, 1], [ballGlow, 1]],
+  archive: [[filmStrip, 2.6], [camera, 1.35], [polaroids, 1.45]],
+  about: [[heartbeat, 1.7], [loveHouse, 1.05], [speakers, 1.25]],
+};
+// the rooms that wear another's sign: a night's record wears the archive's, an artist's page About's
+const TRY_SIGN_OF: Partial<Record<RoomName, RoomName>> = { night: "archive", artist: "about" };
+
+function trySign(name: RoomName, room: Room): Room {
+  try {
+    const own = TRY_SIGN_OF[name] ?? name;
+    const pick = Number(localStorage.getItem(`fs-try-sign-${own}`));
+    const alt = TRY_SIGNS[own]?.[pick - 1];
+    if (!alt) return room;
+    // the page's box for the sign was laid out for the usual one's shape
+    const stage = document.querySelector(`.room-stage[data-room="${name}"]`);
+    stage?.closest("main")?.querySelector<HTMLElement>(".room-mark")?.style.setProperty("--room-aspect", String(alt[1]));
+    return { ...room, art: alt[0], aspect: alt[1] };
+  } catch {
+    return room;
+  }
+}
+// ---------- end TEMPORARY
+
 const order = (...looks: [LookName, number][]) => looks;
 
 const ROOMS_AS_DRAWN: Record<RoomName, Room> = {
@@ -321,7 +594,7 @@ export const ROOMS = Object.fromEntries(
   Object.entries(ROOMS_AS_DRAWN).map(([name, room]) => [
     name,
     {
-      ...room,
+      ...trySign(name as RoomName, room),
       look: {
         ...room.look,
         calm: true,

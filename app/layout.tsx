@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
-import { NeonCursor } from "@/components/neon-cursor";
 import { NextEventBar } from "@/components/next-event-bar";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteDock } from "@/components/site-dock";
 import { SiteHeader } from "@/components/site-header";
 import { SiteMotion } from "@/components/site-motion";
-import { siteConfig } from "@/content/site";
+import { siteConfig, winter } from "@/content/site";
 import "./globals.css";
 
 const faviconUrl = new URL(
@@ -52,7 +51,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     // the hero's launch script marks <html> before React hydrates it (see components/home-hero.tsx)
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning data-winter={winter ? "" : undefined}>
       <body>
         <SiteMotion />
         <a className="skip-link" href="#main-content">
@@ -65,11 +64,17 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <SiteFooter />
         <SiteDock />
         <NextEventBar />
-        <NeonCursor />
+        {/* the neon cursor is off for now (the normal mouse pointer): put <NeonCursor /> back to bring it back */}
         {/* the cursor as a light on the site's glass (mouse and trackpad only) */}
         <script src="/glass-light.js" defer />
+        {/* below the hero: pink smoke and a few beams that strike on as each section arrives */}
+        <script src="/after-hero-haze.js" defer />
+        {/* the countdown to the next announcement, when there is one (components/announcement-countdown.tsx) */}
+        <script src="/announcement-countdown.js" defer />
         {/* recorded sets play in place when pressed (components/set-player.tsx) */}
         <script src="/set-player.js" defer />
+        {/* TEMPORARY: wall-sign options to compare (public/try-signs.js); remove once chosen */}
+        <script src="/try-signs.js" defer />
       </body>
     </html>
   );

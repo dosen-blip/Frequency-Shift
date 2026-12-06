@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AnnouncementCountdown } from "@/components/announcement-countdown";
 import { EventCard } from "@/components/event-card";
 import { PageHeader } from "@/components/page-header";
 import { RoomStage } from "@/components/room-stage";
@@ -27,13 +28,16 @@ export default function EventsPage() {
         {upcoming.length ? (
           upcoming.map((event, index) => <EventCard event={event} key={event.slug} revealIndex={index} />)
         ) : (
-          <p className="empty-state" data-reveal="up">
-            Follow us at{" "}
-            <a href={siteConfig.instagram.href} target="_blank" rel="noreferrer">
-              {siteConfig.instagram.handle}
-            </a>{" "}
-            for the next date, or step into the archive.
-          </p>
+          <>
+            <AnnouncementCountdown />
+            <p className="empty-state" data-reveal="up">
+              Follow us at{" "}
+              <a href={siteConfig.instagram.href} target="_blank" rel="noreferrer">
+                {siteConfig.instagram.handle}
+              </a>{" "}
+              for the next date, or step into the archive.
+            </p>
+          </>
         )}
       </section>
       {past.length ? (
