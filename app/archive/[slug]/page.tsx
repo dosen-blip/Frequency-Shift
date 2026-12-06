@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { archiveCount } from "@/components/archive-card";
 import { RoomStage } from "@/components/room-stage";
 import { archives, getArchive } from "@/content/archives";
 
@@ -44,9 +45,7 @@ export default async function ArchivePage({ params }: ArchivePageProps) {
           <div>
             <dt>Archive</dt>
             <dd>
-              {entry.gallery.length
-                ? `${entry.gallery.length} photographs${entry.videos?.length ? ` · ${entry.videos.length} videos` : ""}`
-                : "Event record"}
+              {archiveCount(entry)}
             </dd>
           </div>
         </dl>
@@ -113,6 +112,21 @@ export default async function ArchivePage({ params }: ArchivePageProps) {
                   </picture>
                 </figure>
               ))}
+            </section>
+          ) : entry.flyer ? (
+            <section className="archive-gallery archive-gallery--flyer" aria-label={`${entry.title} flyer`}>
+              <figure data-reveal="media">
+                <img
+                  src={entry.flyer.src}
+                  srcSet={`${entry.flyer.small} 480w, ${entry.flyer.src} ${entry.flyer.width}w`}
+                  sizes="(max-width: 760px) calc(100vw - 2rem), 32rem"
+                  alt={entry.flyer.alt}
+                  width={entry.flyer.width}
+                  height={entry.flyer.height}
+                  loading="lazy"
+                  decoding="async"
+                />
+              </figure>
             </section>
           ) : null}
         </div>

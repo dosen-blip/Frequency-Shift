@@ -71,6 +71,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <script src="/after-hero-haze.js" defer />
         {/* the countdown to the next announcement, when there is one (components/announcement-countdown.tsx) */}
         <script src="/announcement-countdown.js" defer />
+        {/* the home page: scrolling off the hero glides on to the next section, and the flyers row is filled out */}
+        <script src="/home-page.js" defer />
         {/* recorded sets play in place when pressed (components/set-player.tsx) */}
         <script src="/set-player.js" defer />
       </body>

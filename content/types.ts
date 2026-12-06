@@ -78,6 +78,8 @@ export type ArchiveRecord = {
     height: number;
   }>;
   coverImageIndex: number;
+  // the night's flyer, shown when the archive has no photographs of it yet (public/media/events/, with a -480 copy)
+  flyer?: { src: string; small: string; alt: string; width: number; height: number };
   videos?: VideoClip[];
   featured?: boolean;
   featureImageIndices?: number[];

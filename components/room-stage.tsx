@@ -15,7 +15,9 @@ export function RoomStage({ room }: { room: RoomName }) {
       <script dangerouslySetInnerHTML={{ __html: EXPECT }} />
       {/* keyed by room: going from one page to another, each room gets a stage of its own, not the last one's */}
       <div className="room-stage" data-laser-stage data-room={room} aria-hidden="true" key={`stage-${room}`} />
-      <div className="room-band" aria-hidden="true" key={`band-${room}`}>
+      {/* only the Events page shows its piece (the mirror ball); every other page's neon hangs out of sight above the
+          top of the screen, still lighting the room, and the page's heading opens at the top */}
+      <div className="room-band" data-sign={room === "events" ? "shown" : "hidden"} aria-hidden="true" key={`band-${room}`}>
         <div className="room-mark" style={{ "--room-aspect": ROOMS[room].aspect } as React.CSSProperties} />
       </div>
       <script src="/laser-hero.js" defer />

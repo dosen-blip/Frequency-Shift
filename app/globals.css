@@ -58,7 +58,7 @@
   --space-5: 2rem;
   --space-6: 3rem;
   --space-7: clamp(4.5rem, 8vw, 8rem);
-  --page-pad: clamp(1rem, 3vw, 2.5rem);
+  --page-pad: clamp(1.25rem, 3vw, 2.5rem);
   --max-width: 80rem;
   --content-pad: max(var(--page-pad), calc((100vw - var(--max-width)) / 2 + var(--page-pad)));
   --radius: 0.2rem;
@@ -3403,19 +3403,6 @@ select {
   gap: 1.35rem;
 }
 
-.home-event__content::before {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: -1px;
-  width: 1px;
-  background: var(--signal);
-  box-shadow:
-    0 0 0.55rem rgba(235, 115, 193, 0.9),
-    0 0 1.6rem rgba(197, 72, 240, 0.38);
-  content: "";
-}
-
 .home-event__content h2,
 .home-memory__heading h2,
 .home-manifesto h2 {
@@ -3750,41 +3737,6 @@ select {
 
 .detail-actions {
   margin-top: 2rem;
-}
-
-.contact-enquiries {
-  display: grid;
-  gap: 0;
-  margin: var(--space-5) 0;
-}
-
-.contact-enquiries div {
-  display: grid;
-  grid-template-columns: minmax(9rem, 0.4fr) minmax(0, 1fr);
-  gap: 1rem;
-  padding: 1rem 0;
-  border-top: 1px solid var(--line);
-}
-
-.contact-enquiries dt {
-  color: var(--signal);
-  font-family: var(--font-mono);
-  font-size: 0.74rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.contact-enquiries dd {
-  margin: 0;
-  color: rgba(242, 239, 233, 0.78);
-  font-size: 1rem;
-}
-
-@media (max-width: 760px) {
-  .contact-enquiries div {
-    grid-template-columns: 1fr;
-    gap: 0.3rem;
-  }
 }
 
 /* Archive films: poster and a neon play button until the viewer starts one. */
@@ -5514,6 +5466,25 @@ html:is(.expects-room, .has-room) .room-band {
   justify-content: center;
 }
 
+/* the Events page opens with its mirror ball, heading and announcement all on the first screen: less space above
+   and below the ball */
+html:is(.expects-room, .has-room) .page-shell:has(> .room-band[data-sign="shown"]) {
+  padding-top: clamp(4.6rem, 9vh, 5.6rem);
+}
+
+html:is(.expects-room, .has-room) .room-band[data-sign="shown"] {
+  margin-bottom: clamp(0.75rem, 2.5vh, 1.75rem);
+}
+
+html:is(.expects-room, .has-room) .room-band[data-sign="hidden"] {
+  position: absolute;
+  top: calc(var(--band) * -2.4);
+  right: 0;
+  left: 0;
+  margin: 0;
+  pointer-events: none;
+}
+
 .room-mark {
   width: min(100%, calc(var(--band) * var(--room-aspect, 2.7)));
   aspect-ratio: var(--room-aspect, 2.7);
@@ -5839,23 +5810,21 @@ html.has-room .set-player {
   transition: transform 600ms var(--motion-ease), filter var(--motion-control) ease;
 }
 
-/* darker toward the bottom left, where the play button sits */
+/* a soft dark pool in the middle, where the play button sits (the covers carry their own names in a corner) */
 .set-player__start::after {
   position: absolute;
   inset: 0;
-  background: radial-gradient(70% 70% at 0% 100%, rgba(5, 3, 8, 0.72), transparent 70%);
+  background: radial-gradient(34% 44% at 50% 52%, rgba(5, 3, 8, 0.5), transparent 100%);
   content: "";
   pointer-events: none;
 }
 
 .set-player__play {
   position: absolute;
-  bottom: clamp(0.9rem, 3vw, 2rem);
-  left: clamp(0.9rem, 3vw, 2rem);
+  inset: 0;
   z-index: 1;
-  display: flex;
-  align-items: center;
-  gap: clamp(0.7rem, 1.5vw, 1rem);
+  display: grid;
+  place-items: center;
 }
 
 .set-player__icon {
@@ -5885,20 +5854,22 @@ html.has-room .set-player {
   transform: translate(-35%, -50%);
 }
 
+/* the set's length, a small tag in the top corner (the words "Play set" are left to screen readers) */
 .set-player__label {
-  display: grid;
-  gap: 0.2rem;
-  color: #ffe9f6;
-  font-family: var(--font-mono);
-  font-size: clamp(0.72rem, 1.1vw, 0.85rem);
-  font-weight: 500;
-  letter-spacing: 0.12em;
-  text-shadow: 0 1px 0.6rem rgba(0, 0, 0, 0.8);
-  text-transform: uppercase;
+  position: absolute;
+  top: clamp(0.6rem, 2vw, 1.2rem);
+  right: clamp(0.6rem, 2vw, 1.2rem);
+  padding: 0.3em 0.55em;
+  border-radius: 0.4rem;
+  background: rgba(5, 3, 8, 0.66);
+  font-size: 0;
 }
 
 .set-player__length {
-  color: rgba(255, 233, 246, 0.7);
+  color: #ffe9f6;
+  font-family: var(--font-mono);
+  font-size: clamp(0.68rem, 1vw, 0.8rem);
+  font-weight: 500;
   letter-spacing: 0.06em;
 }
 
@@ -6008,10 +5979,8 @@ html.has-room .set-player {
 /* The phone's dock -------------------------------------------------------------
    On a phone the pages are in a dock along the bottom of the screen, in thumb's
    reach (components/site-dock.tsx), in the order they hang along the room's
-   wall: a familiar icon for each, and a bar of laser light under the page you are
-   at. Going to another page the light runs to it with the camera (travel.ts
-   adds `.dock__beam` for the move); a swipe along the dock goes to the page
-   beside this one. */
+   wall: a familiar icon for each, the page you are at lit. A swipe along the
+   dock goes to the page beside this one. */
 .dock {
   display: none;
 }
@@ -6158,36 +6127,9 @@ html.has-room .set-player {
     border-radius: 0.9rem;
   }
 
-  /* a short bar of laser light under the page you are at; it runs to the next
-     stop with the camera when you move */
-  .dock a.is-active::after,
+  /* the lit icon alone shows the page you are at: no bar under it (travel.ts
+     still adds a `.dock__beam` for the move, kept out of sight) */
   .dock__beam {
-    position: absolute;
-    bottom: 0.4rem;
-    left: calc(50% - 0.5rem);
-    width: 1rem;
-    height: 2px;
-    border-radius: 2px;
-    background: linear-gradient(90deg, var(--laser-pink), var(--laser-cyan));
-    box-shadow: 0 0 0.4rem var(--laser-pink);
-    content: "";
-  }
-
-  .dock a.is-deep::after {
-    opacity: 0.55;
-  }
-
-  .dock__beam {
-    left: 0;
-    pointer-events: none;
-    transform-origin: 50% 50%;
-  }
-
-  html.is-travelling .dock a.is-active::after {
-    opacity: 0;
-  }
-
-  html:not(.is-travelling) .dock__beam {
     display: none;
   }
 
@@ -6294,6 +6236,7 @@ html.has-room
     .home-event .empty-state,
     .page-shell .prose,
     .page-shell .empty-state,
+    .contact-way,
     .past-events__list,
     .detail-grid > aside,
     .archive-detail-hero .detail-meta,
@@ -6804,6 +6747,25 @@ html.has-room .header-cta.is-active {
   filter: saturate(0.85) contrast(1.04);
 }
 
+/* the flyers' row: as long as the photographs' row (it adds nothing to the width they share) and moving the other way
+   at the same speed, so the two rows pass each other */
+.home-reel__rows {
+  display: grid;
+  gap: clamp(0.6rem, 1vw, 0.9rem);
+  width: max-content;
+}
+
+.home-reel__track--flyers {
+  width: 0;
+  min-width: 100%;
+  overflow: clip;
+  animation-direction: alternate-reverse;
+}
+
+.home-reel img[aria-hidden="true"] {
+  pointer-events: none;
+}
+
 @keyframes home-reel {
   to {
     transform: translateX(calc(-100% + 100vw));
@@ -6942,4 +6904,758 @@ html.has-room :is(.event-card, .archive-card > a) {
   background-image: url("/media/laser-room/floor-albedo-phone.webp");
   background-size: 420px;
   background-blend-mode: soft-light;
+}
+
+/* The announcement with its teaser photo (home page): the section takes the whole screen once you pass the hero, so
+   the countdown holds the page instead of slipping by, the words large on the left and the photo standing beside
+   them. On phones they stack, words first. */
+.home-event:has(> .countdown-feature) {
+  display: grid;
+  min-height: 100svh;
+  align-content: center;
+  padding-block: clamp(5rem, 12vh, 9rem);
+}
+
+.countdown-feature {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: clamp(1.5rem, 4vw, 4rem);
+  width: 100%;
+  max-width: 74rem;
+  margin-inline: auto;
+  align-items: center;
+}
+
+html.has-room .home-event .countdown-feature .countdown,
+.countdown-feature .countdown {
+  max-width: none;
+  gap: 1.3rem;
+  padding: clamp(1.8rem, 4vw, 3.4rem);
+}
+
+.countdown-feature .countdown__heading {
+  font-size: clamp(2.3rem, 4.6vw, 4.2rem);
+  line-height: 1.02;
+}
+
+.countdown-feature .countdown__clock {
+  max-width: 34rem;
+  margin-top: 0.6rem;
+  padding-top: 1.3rem;
+}
+
+.countdown-feature .countdown__unit b {
+  font-size: clamp(2rem, 4.4vw, 3.4rem);
+}
+
+.countdown-feature__photo {
+  width: 100%;
+  max-width: 28rem;
+  max-height: 76svh;
+  margin: 0;
+  overflow: hidden;
+  aspect-ratio: 2 / 3;
+  border-radius: 1.4rem;
+  justify-self: center;
+  box-shadow:
+    var(--glass-edges, 0 0 0 1px rgba(255, 255, 255, 0.12)),
+    0 3rem 6rem -2rem rgba(0, 0, 0, 0.9);
+}
+
+.countdown-feature__photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 55% 40%;
+}
+
+@media (width <= 760px) {
+  .home-event:has(> .countdown-feature) {
+    min-height: 0;
+    padding-block: clamp(4rem, 10vh, 6rem);
+  }
+
+  .countdown-feature {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .countdown-feature__photo {
+    max-width: none;
+    max-height: none;
+    aspect-ratio: 4 / 5;
+  }
+}
+
+/* The footer is a solid block of the room's worn concrete across the full width, not see-through: the page ends on
+   a floor slab. A faint lit edge along its top and a shadow above it set it off from the room. */
+html.has-room .site-footer {
+  padding-top: clamp(2.6rem, 6vw, 4rem);
+  background:
+    linear-gradient(180deg, rgba(14, 10, 16, 0.5), rgba(5, 4, 7, 0.78)),
+    url("/media/laser-room/floor-albedo.webp") center top / 1100px,
+    #141216;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 236, 248, 0.08),
+    0 -2.5rem 5rem -1rem rgba(0, 0, 0, 0.55);
+}
+
+html.has-room .footer-brand {
+  margin-bottom: clamp(1.5rem, 4vw, 2.5rem);
+}
+
+/* the teaser rests a little dim like the site's other photographs */
+html.has-room .countdown-feature__photo img {
+  filter: saturate(0.82) contrast(1.06) brightness(0.84);
+}
+
+/* The footer's name in neon, set into the concrete at its top left: the single-line wordmark's tubes light up with
+   their flicker as the footer comes into view (and stutter when the mouse passes), sit in a shadowed channel cut
+   into the slab, and throw a pink wash onto the concrete round them. Now and then the whole sign buzzes, dips and
+   comes back, like a tube on an old transformer. */
+html.has-room .footer-brand {
+  display: flex;
+  justify-content: flex-start;
+  margin-bottom: clamp(2rem, 4.5vw, 3rem);
+}
+
+html.has-room .site-footer .footer-brand .neon-lockup--footer {
+  display: block;
+  position: relative;
+  width: min(100%, 30rem);
+}
+
+/* the channel the tubes sit in (frequency-shift-wordmark-groove.svg): the letters cut a little wider than the tubes,
+   dark inside with a shadowed top wall, a pink-lit bottom wall and a fine catch of light on the lower lip, drawn as
+   vector so it stays sharp at any size. Its picture has 20 units of margin round the 1455.54 x 102.77 letters. */
+.site-footer .neon-lockup--footer .neon-wordmark__groove {
+  position: absolute;
+  top: -19.461%;
+  left: -1.3741%;
+  z-index: 0;
+  display: block;
+  width: 102.748%;
+  height: 138.922%;
+  max-width: none;
+  pointer-events: none;
+}
+
+.site-footer .neon-lockup.neon-lockup--footer .neon-wordmark .neon-wordmark__layer--face {
+  display: none;
+}
+
+/* the tubes themselves stay sharp: a tight white-hot edge and a close pink glow, the wider light left to the bloom */
+.site-footer .neon-lockup--footer .neon-wordmark__layer--core {
+  filter:
+    brightness(1.22)
+    drop-shadow(0 0 0.5px #fff5fb)
+    drop-shadow(0 0 0.16rem rgba(235, 115, 193, 0.9));
+}
+
+.site-footer .neon-lockup--footer .neon-wordmark__layer--ambient {
+  opacity: 0.45;
+}
+
+.site-footer .neon-lockup--footer :is(.neon-wordmark__layer--ambient, .neon-wordmark__layer--bloom, .neon-wordmark__layer--core) {
+  animation: footer-neon-buzz 7.3s linear 3s infinite;
+}
+
+@keyframes footer-neon-buzz {
+  0%,
+  88%,
+  100% {
+    opacity: var(--buzz-rest, 1);
+  }
+  89% {
+    opacity: calc(var(--buzz-rest, 1) * 0.45);
+  }
+  90% {
+    opacity: var(--buzz-rest, 1);
+  }
+  92.5% {
+    opacity: calc(var(--buzz-rest, 1) * 0.3);
+  }
+  94% {
+    opacity: calc(var(--buzz-rest, 1) * 0.9);
+  }
+  95.5% {
+    opacity: calc(var(--buzz-rest, 1) * 0.6);
+  }
+  97% {
+    opacity: var(--buzz-rest, 1);
+  }
+}
+
+.site-footer .neon-lockup--footer .neon-wordmark__layer--ambient {
+  --buzz-rest: 0.45;
+}
+
+/* the glow stays mostly inside the channel, so its dark walls still read round the lit tubes */
+.site-footer .neon-lockup--footer .neon-wordmark__layer--bloom {
+  --buzz-rest: 0.34;
+  opacity: 0.34;
+}
+
+@media (width <= 760px) {
+  html.has-room .site-footer .footer-brand .neon-lockup--footer {
+    width: min(100%, 20rem);
+  }
+
+  /* the hero sign's faint compositor ring would be lit by the footer tubes' white edge into a visible box */
+  .site-footer .neon-lockup--footer :is(.neon-wordmark__layer--ambient, .neon-wordmark__layer--bloom, .neon-wordmark__layer--core) {
+    box-shadow: none;
+  }
+
+  /* the concrete runs on behind the dock to the bottom of the screen: the room the dock needs is kept inside the
+     footer rather than under the page */
+  body {
+    padding-bottom: 0;
+  }
+
+  .site-footer {
+    padding-bottom: calc(6.4rem + env(safe-area-inset-bottom));
+  }
+
+  body:has(.next-bar:not([hidden])) .site-footer {
+    padding-bottom: calc(10.6rem + env(safe-area-inset-bottom));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-footer .neon-lockup--footer :is(.neon-wordmark__layer--ambient, .neon-wordmark__layer--bloom, .neon-wordmark__layer--core) {
+    animation: none;
+  }
+}
+
+/* Titles in capitals: every page, section, card and set title is set in upper case, opened up a touch so the
+   capitals don't crowd (the page title's small aside, e.g. "(coming soon)", keeps its own case, and so does the
+   announcement countdown's line, which reads as a sentence). */
+:is(
+  .route-hero__lead h1,
+  .page-title,
+  .section-heading h2,
+  .split-section h2,
+  .detail-title,
+  .archive-detail-hero .detail-title,
+  .event-card h2,
+  .archive-card h2,
+  .home-event__content h2,
+  .home-memory__heading h2,
+  .home-manifesto h2,
+  .past-events__title,
+  .set__title
+) {
+  text-transform: uppercase;
+  letter-spacing: 0.012em;
+}
+
+.page-title__note {
+  text-transform: none;
+}
+
+/* capitals stand taller than the old mixed case, so the archive's half-width card titles come down a step */
+.archive-card:not(.archive-card--featured) h2 {
+  font-size: clamp(2.2rem, 4.4vw, 4.2rem);
+}
+
+/* On a computer the Sets page opens with the newest set whole on the screen: the title and its line share a row,
+   and the set's cover is sized to the height left under them (16:9), with what it is beside it, not under it. */
+@media (min-width: 861px) {
+  .sets-page .page-header {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 24rem);
+    padding-bottom: clamp(1.5rem, 3.5vh, 2.5rem);
+  }
+
+  .set--lead {
+    grid-template-columns: minmax(0, calc((100svh - 21rem) * 16 / 9)) minmax(17rem, 1fr);
+    align-items: end;
+  }
+
+  .set--lead .set__info {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+
+  .set--lead .set__title {
+    font-size: clamp(1.9rem, 3.2vw, 3rem);
+  }
+}
+
+/* A night in the archive with no photographs yet shows its flyer: on its card the flyer fills the picture from its
+   top, where the title sits; on its page the whole flyer stands alone, poster-sized. */
+.archive-card__visual--flyer .archive-card__flyer-fill {
+  position: absolute;
+  inset: -2rem;
+  width: calc(100% + 4rem);
+  max-width: none;
+  height: calc(100% + 4rem);
+  object-fit: cover;
+  opacity: 1;
+}
+
+/* (stronger than the site's shared photo dimming, hover included) */
+html .archive-card a .archive-card__visual--flyer img.archive-card__flyer-fill {
+  filter: blur(1.6rem) saturate(1.1) brightness(0.45);
+}
+
+.archive-card__visual--flyer .archive-card__flyer {
+  position: absolute;
+  top: clamp(1.25rem, 2.5vw, 2rem);
+  left: 50%;
+  width: auto;
+  height: 44%;
+  border-radius: 0.6rem;
+  box-shadow: 0 1.2rem 2.6rem rgba(0, 0, 0, 0.55);
+  object-fit: contain;
+  opacity: 1;
+  transform: translateX(-50%);
+  transition: transform 500ms ease;
+}
+
+.archive-card a:hover .archive-card__visual--flyer .archive-card__flyer,
+.archive-card a:focus-visible .archive-card__visual--flyer .archive-card__flyer {
+  transform: translateX(-50%) scale(1.025);
+}
+
+.archive-gallery--flyer {
+  columns: 1;
+  max-width: 32rem;
+  margin-top: var(--space-5);
+}
+
+/* capitals run wider than the old mixed case: the titles whose lines were measured for it get a little more room,
+   and where their longest word ("FREQUENCY", "UNDERGROUND,", "INFORMATION.") would still run past their column
+   they come down to fit it */
+html body .home-manifesto h2 {
+  max-width: 14ch;
+  font-size: clamp(2.2rem, 6.6vw, 5.8rem);
+}
+
+html body .home-highlight .home-event__content h2 {
+  font-size: clamp(2.4rem, 4.1vw, 3.6rem);
+}
+
+html body .split-section h2 {
+  max-width: 13.5ch;
+  font-size: clamp(1.8rem, 3.8vw, 3.4rem);
+}
+
+@media (width <= 760px) {
+  :is(.detail-title, .archive-detail-hero .detail-title) {
+    font-size: min(3.7rem, 13.2vw);
+  }
+
+  html body .home-manifesto h2 {
+    font-size: min(2.87rem, 9.6vw);
+  }
+
+  html body .split-section h2 {
+    font-size: min(2.45rem, 10.6vw);
+  }
+}
+
+/* The announcement and its photo as one matched pair: the photo a set width, the panel taking the rest of the row at
+   exactly the photo's height, the date and line at its top and the clock along its foot, so the two blocks start and
+   end together with no loose space between them. */
+@media (width > 760px) {
+  .countdown-feature {
+    grid-template-columns: minmax(0, 1fr) clamp(17rem, 30vw, 25rem);
+    align-items: stretch;
+  }
+
+  html.has-room .home-event .countdown-feature .countdown,
+  .countdown-feature .countdown {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .countdown-feature .countdown__clock {
+    max-width: none;
+    margin-top: auto;
+  }
+
+  .countdown-feature__photo {
+    max-width: none;
+    max-height: none;
+    aspect-ratio: 4 / 5;
+    justify-self: stretch;
+  }
+}
+
+/* The home page's About: the title reads first across the section, and the panel with its words sits under it,
+   lined up with its left edge, rather than floating off to the right of it. */
+html body .home-manifesto__layout {
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(1.75rem, 3.5vw, 2.75rem);
+  align-items: start;
+}
+
+html body .home-manifesto h2 {
+  max-width: 17ch;
+}
+
+html body .home-manifesto__copy {
+  max-width: 44rem;
+}
+
+/* The footer ends on its copyright line: the links first, the line last, on its own under them. */
+.footer-bottom {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+
+.footer-bottom .footer-meta {
+  margin-top: clamp(0.5rem, 1.5vw, 1rem);
+}
+
+/* Contact: the two ways to reach us side by side first (email leads), each a glass panel with its address large
+   enough to read and copy; then what to send, each kind of message a row that opens an email with its subject
+   filled in; then how to send us a set. On phones everything stacks. */
+.contact-ways {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(1rem, 2.5vw, 2rem);
+  margin-bottom: clamp(1rem, 3vw, 2.5rem);
+}
+
+.contact-way {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  padding: clamp(1.5rem, 3vw, 2.4rem);
+  border: 1px solid var(--line);
+  border-radius: 1.4rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.contact-way__label {
+  margin: 0;
+  color: #8fe3ff;
+  font: 500 0.74rem/1 var(--font-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.contact-way__address {
+  max-width: 100%;
+  color: #fff6fb;
+  font-family: var(--font-display);
+  font-size: clamp(1.45rem, 2.6vw, 2.25rem);
+  font-variation-settings: var(--display-axes);
+  font-weight: 600;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+.contact-way__address:hover,
+.contact-way__address:focus-visible {
+  color: #ffd0ec;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+
+.contact-way__detail {
+  margin: 0 0 0.5rem;
+  color: rgba(244, 236, 242, 0.76);
+}
+
+.contact-way .button {
+  margin-top: auto;
+}
+
+.contact-enquiries,
+.contact-checklist {
+  margin: var(--space-4) 0 var(--space-5);
+  padding: 0;
+  list-style: none;
+}
+
+.contact-enquiries li {
+  border-top: 1px solid var(--line);
+}
+
+.contact-enquiries li:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+.contact-enquiries a {
+  display: grid;
+  grid-template-columns: minmax(9rem, 0.42fr) minmax(0, 1fr) auto;
+  gap: 1rem;
+  align-items: baseline;
+  padding: 1rem 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.contact-enquiries__topic {
+  color: var(--signal);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.contact-enquiries__detail {
+  color: rgba(242, 239, 233, 0.78);
+  font-size: 1rem;
+}
+
+.contact-enquiries__go {
+  color: #8fe3ff;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  transition: transform var(--motion-control, 160ms) ease;
+}
+
+.contact-enquiries__go::after {
+  content: " →";
+}
+
+.contact-enquiries a:hover .contact-enquiries__detail,
+.contact-enquiries a:focus-visible .contact-enquiries__detail {
+  color: #fff6fb;
+}
+
+.contact-enquiries a:hover .contact-enquiries__go,
+.contact-enquiries a:focus-visible .contact-enquiries__go {
+  transform: translateX(0.2rem);
+}
+
+.contact-checklist {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.contact-checklist li {
+  position: relative;
+  padding-left: 1.4rem;
+  color: rgba(242, 239, 233, 0.82);
+}
+
+.contact-checklist li::before {
+  position: absolute;
+  top: 0.62em;
+  left: 0;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--signal);
+  box-shadow: 0 0 0.5rem var(--signal);
+  content: "";
+}
+
+@media (width <= 760px) {
+  .contact-ways {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* the whole address on one line on a phone */
+  .contact-way__address {
+    font-size: min(1.45rem, 5.5vw);
+  }
+
+  .contact-enquiries a {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.3rem 1rem;
+  }
+
+  .contact-enquiries__detail {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .contact-enquiries__go {
+    transition: none;
+  }
+}
+
+/* the kind of night shown in a card's facts line on phones only (see below) */
+.archive-card__kind {
+  display: none;
+}
+
+/* Phones, every width down to the narrowest (about 300px) ----------------------------------------------------------
+   Titles are sized to the box they sit in, not to the screen: each kind of title has a longest word (measured in
+   its capitals: "CONTACT" 5.2em, "FREQUENCY" 6.7em, "EXPERIMENT" 7.3em, "INFORMATION." 8.3em, "UNDERGROUND," 9em),
+   and its size is the box's width over that, so the longest word always fits inside its panel with room to spare.
+   Archive cards stack: the picture on top, the date, count and title under it on the card, nothing laid over the
+   picture but its small label. Buttons keep their words on one line. */
+@media (width <= 760px) {
+  .page-header > div,
+  .archive-detail-hero > div,
+  .detail-content,
+  .home-event__content,
+  .home-manifesto__layout,
+  .split-section,
+  .set__heading,
+  .countdown,
+  .archive-card__overlay {
+    container-type: inline-size;
+  }
+
+  html body .page-header .page-title {
+    font-size: min(3.6rem, 18cqi);
+  }
+
+  html body .page-shell :is(.detail-title, .archive-detail-hero .detail-title) {
+    max-width: 100%;
+    font-size: min(3.3rem, 13cqi);
+  }
+
+  html body .home-event__content.home-event__content h2 {
+    font-size: min(3rem, 14cqi);
+  }
+
+  html body .home-manifesto__layout.home-manifesto__layout h2 {
+    max-width: 100%;
+    font-size: min(2.8rem, 10.5cqi);
+  }
+
+  html body .split-section.split-section h2 {
+    max-width: 100%;
+    font-size: min(2.4rem, 11.4cqi);
+  }
+
+  html body .set__heading .set__title {
+    font-size: min(2.3rem, 17cqi);
+  }
+
+  html body .countdown.countdown .countdown__heading {
+    font-size: min(2.5rem, 17cqi);
+  }
+
+  /* the clock's four numbers and their names keep clear of one another at any width */
+  html body .countdown .countdown__unit b {
+    font-size: min(2.6rem, 11cqi);
+  }
+
+  html body .countdown .countdown__unit small {
+    font-size: min(0.62rem, 3cqi);
+    letter-spacing: 0.06em;
+  }
+
+  /* the archive's cards: picture above, words below */
+  html body .archive-card a,
+  html body .archive-card--featured a {
+    display: flex;
+    min-height: 0;
+    flex-direction: column;
+  }
+
+  .archive-card__visual {
+    position: relative;
+    inset: auto;
+    aspect-ratio: 4 / 3;
+    border-radius: var(--archive-card-radius) var(--archive-card-radius) 0 0;
+    clip-path: inset(0 round var(--archive-card-radius) var(--archive-card-radius) 0 0);
+  }
+
+  .archive-card__visual--photo::before {
+    background: linear-gradient(180deg, rgba(3, 3, 4, 0.18), transparent 40%);
+  }
+
+  .archive-card__visual--flyer .archive-card__flyer {
+    top: 7%;
+    height: 86%;
+  }
+
+  html body .archive-card .archive-card__overlay,
+  html body .archive-card--featured .archive-card__overlay {
+    position: relative;
+    inset: auto;
+    padding: 1.1rem 1.25rem 1.35rem;
+    background: none;
+  }
+
+  .archive-card__meta {
+    margin-bottom: 0.6rem;
+  }
+
+  html body .archive-card.archive-card h2 {
+    max-width: 100%;
+    font-size: min(2.4rem, 13cqi);
+    letter-spacing: 0.005em;
+    line-height: 1;
+  }
+
+  .archive-card__summary {
+    display: none;
+  }
+
+  html body .archive-card .archive-card__action {
+    width: auto;
+    min-height: 2.6rem;
+    margin-top: 1rem;
+    padding: 0.6rem 1.1rem;
+  }
+
+  /* buttons: their words on one line; a row of them wraps to a new line instead */
+  .button,
+  .card-actions .button {
+    white-space: nowrap;
+  }
+
+  .card-actions {
+    flex-wrap: wrap;
+  }
+
+  /* a stack of buttons under left-set words runs the words' full width, edge to edge, rather than floating centred
+     (an event card's pair keeps its own row) */
+  .card-actions {
+    align-items: stretch;
+  }
+
+  .card-actions .button {
+    width: 100%;
+  }
+
+  /* except the hero's pair, which share one row over the dock: there a long label may take two short lines */
+  html body .home-hero__actions .button {
+    white-space: normal;
+    line-height: 1.2;
+    text-align: center;
+  }
+
+  /* a card's one line of facts: what kind of night (moved here off the picture, so nothing sits on the flyer) and
+     its date; the photo count is left to the archive's own page */
+  html body .archive-card .archive-card__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.75rem;
+    justify-content: space-between;
+  }
+
+  html body .archive-card .archive-card__kind {
+    display: inline;
+    color: #8fe3ff;
+  }
+
+  .archive-card__index,
+  .archive-card__count {
+    display: none;
+  }
+
+  /* a link inside a sentence stays in its line (as a tall tap box it broke the sentence apart) */
+  html body .empty-state a {
+    display: inline;
+    min-height: 0;
+    padding-block: 0.35rem;
+  }
+
+  /* the next night's facts (date, doors, venue): the name sits over its value, so a long venue keeps the full width */
+  html body .home-event__facts div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.3rem;
+    padding: 0.75rem 0;
+  }
 }

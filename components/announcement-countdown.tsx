@@ -19,11 +19,16 @@ export function announcementPending(now = Date.now()) {
 // The countdown to the next announcement: no name, no details, only when. Drawn with the time left as the page was
 // made; public/announcement-countdown.js keeps it running and, once it reaches zero, takes it away and shows the
 // line that follows it in the page (`data-countdown-after`) instead.
-export function AnnouncementCountdown({ className = "" }: { className?: string }) {
+export function AnnouncementCountdown({ className = "", withTeaser = false }: { className?: string; withTeaser?: boolean }) {
   if (!nextAnnouncement || !announcementPending()) return null;
   const parts = partsUntil(nextAnnouncement.at);
-  return (
-    <div className={`empty-state countdown ${className}`.trim()} data-countdown={nextAnnouncement.at} data-reveal="up">
+  const teaser = withTeaser ? nextAnnouncement.teaser : undefined;
+  const panel = (
+    <div
+      className={`empty-state countdown ${teaser ? "" : className}`.trim()}
+      data-countdown={teaser ? undefined : nextAnnouncement.at}
+      data-reveal="up"
+    >
       <p className="countdown__label">Announcement · {nextAnnouncement.dateLabel}</p>
       <h2 className="countdown__heading">{nextAnnouncement.heading}</h2>
       <p className="countdown__clock" role="timer" aria-label={`Announcement on ${nextAnnouncement.dateLabel}`}>
@@ -37,6 +42,25 @@ export function AnnouncementCountdown({ className = "" }: { className?: string }
           </span>
         ))}
       </p>
+    </div>
+  );
+  if (!teaser) return panel;
+  // with its teaser photo the pair leaves together at zero: the countdown attribute sits on the pair
+  return (
+    <div className={`countdown-feature ${className}`.trim()} data-countdown={nextAnnouncement.at}>
+      {panel}
+      <figure className="countdown-feature__photo" data-reveal="media">
+        <img
+          src={teaser.src}
+          srcSet={`${teaser.small} 480w, ${teaser.src} 956w`}
+          sizes="(max-width: 760px) 90vw, 30rem"
+          width={956}
+          height={1434}
+          alt={teaser.alt}
+          loading="lazy"
+          decoding="async"
+        />
+      </figure>
     </div>
   );
 }

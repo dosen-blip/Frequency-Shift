@@ -15,7 +15,7 @@ export default function ArchiveIndexPage() {
       <RoomStage room="archive" />
       <PageHeader
         title="Archive"
-        intro="This is where we keep the nights that built us—from our first Ottawa gathering to Techno Special—with the artists, partners, photographers, and dancers who made them."
+        intro="This is where we keep the nights that built us—from our first Ottawa gathering to Frequency in the Garage—with the artists, partners, photographers, and dancers who made them."
       />
       <div className="archive-grid">
         {archives.map((entry, index) => (

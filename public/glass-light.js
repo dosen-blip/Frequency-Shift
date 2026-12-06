@@ -29,6 +29,7 @@
     ".home-event .empty-state",
     ".page-shell .prose",
     ".page-shell .empty-state",
+    ".contact-way",
     ".past-events__list",
     ".detail-grid > aside",
     ".archive-detail-hero .detail-meta",

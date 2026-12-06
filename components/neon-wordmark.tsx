@@ -338,6 +338,8 @@ export function NeonWordmark({ variant = "hero" }: { variant?: "hero" | "footer"
       <div ref={lockupRef} className="neon-lockup neon-lockup--footer" aria-hidden="true">
         <span className="neon-wordmark__cursor-trail" />
         <div className="neon-wordmark">
+          {/* the channel cut into the footer's concrete that the tubes sit in */}
+          <img className="neon-wordmark__groove" src="/media/brand/frequency-shift-wordmark-groove.svg" alt="" />
           <DeferredNeonLayer className="neon-wordmark__layer neon-wordmark__layer--ambient" />
           <DeferredNeonLayer className="neon-wordmark__layer neon-wordmark__layer--bloom" />
           <span className="neon-wordmark__layer neon-wordmark__layer--core">

@@ -212,7 +212,7 @@
   var SNOW_V =
     HEAD + DEC + BEAMS +
     "layout(location=0) in vec4 aP;layout(location=1) in vec4 aV;uniform sampler2D E;uniform vec4 uDom;uniform vec2 R;" +
-    "uniform float uA,uT,uFocus,uCoc,uAmt,uPxMax,uDpr;uniform vec3 uCold;" +
+    "uniform float uA,uT,uFocus,uCoc,uAmt,uPxMax,uDpr,uCovMin;uniform vec3 uCold;" +
     "out vec3 vCol;out float vSoft,vHalf,vRad;out vec2 vDir;\n" +
     "float hs(float s,float k){return fract(sin(s*k)*43758.5453);}\n" +
     "void main(){vec2 x=aP.xy;float z=aP.z,sd=aP.w;" +
@@ -223,7 +223,7 @@
     "vec2 mv=aV.xy*R.y/40.;float len=clamp(length(mv),.3,60.);gl_PointSize=min(size+len,uPxMax);" +
     "vDir=length(mv)>1e-3?normalize(vec2(mv.x,-mv.y)):vec2(1.,0.);vHalf=len/(size+len);vRad=size/(size+len);" +
     // lit by what lights the air where it is
-    "vec2 uv=(x-uDom.xy)/uDom.zw;vec4 e=textureLod(E,uv,1.);vec3 li=dec(e);li*=min(1.,.7/max(max(li.r,li.g),li.b));float cov=e.a;" +
+    "vec2 uv=(x-uDom.xy)/uDom.zw;vec4 e=textureLod(E,uv,1.);vec3 li=dec(e);li*=min(1.,.7/max(max(li.r,li.g),li.b));float cov=max(e.a,uCovMin);" +
     "float lum=dot(li,vec3(.3,.5,.2));li=mix(vec3(lum)*vec3(.9,.96,1.08),li,.25+.55*smoothstep(.25,.9,lum));" +
     // and crossing a beam it flares in the beam's colour: ice throws light forward
     "vec3 bm=vec3(0.);for(int i=0;i<" + MAXB + ";i++){float I=uBB[i].w;if(I<.002)continue;vec2 o=uBA[i].xy,dr=vec2(cos(uBA[i].z),sin(uBA[i].z)),q=x-o;float t=dot(q,dr);if(t<0.)continue;" +
@@ -270,7 +270,7 @@
     "gl_Position=vec4(c.x/uA*2.-1.,c.y*2.-1.,0.,1.);}";
   var ICE_F =
     HEAD + DEC + BEAMS +
-    "uniform sampler2D L,E;uniform vec4 uDom;uniform vec2 R;uniform float uT,uAmt;" +
+    "uniform sampler2D L,E;uniform vec4 uDom;uniform vec2 R;uniform float uT,uAmt,uCovMin;" +
     "in vec2 vQ,vSu;in float vSd,vPx,vBlur,vRad;in vec3 vTurn,vKey,vKeyC;out vec4 O;\n" +
     // a diamond: signed distance (roughly), and its pyramid's height
     "float rhomb(vec2 p,vec2 h,out float ht){vec2 q=abs(p)/h;ht=1.-q.x-q.y;return -ht*min(h.x,h.y)*.75;}\n" +
@@ -313,7 +313,7 @@
     // the beams behind it, seen where the ice bends them (a straight line kinks and shifts through a crystal)
     "vec2 sb=vSu+bend;for(int i=0;i<" + MAXB + ";i++){float I=uBB[i].w;if(I<.002)continue;vec2 o=uBA[i].xy,dr=vec2(cos(uBA[i].z),sin(uBA[i].z)),qq=sb-o;float t=dot(qq,dr);if(t<0.)continue;" +
     "float pp=abs(qq.x*dr.y-qq.y*dr.x),w=uBA[i].w*(1.+t*1.4),cw=max(uBA[i].w*.08,1.4/R.y);tr+=uBB[i].rgb*I*exp(-t*.45)*(exp(-pp*pp/(cw*cw))*1.1+exp(-pp*pp/(w*w))*.35);}" +
-    "vec4 e4=textureLod(E,bu,2.);vec3 li=dec(e4);float hcov=e4.a;" +
+    "vec4 e4=textureLod(E,bu,2.);vec3 li=dec(e4);float hcov=max(e4.a,uCovMin);" +
     // frosted: a blurred, lifted copy of the haze behind, and a little light scattered inside the ice
     "vec3 milk=dec(textureLod(L,bu,3.2))*1.5+li*.2+vec3(.026,.03,.04);" +
     "vec3 col=mix(tr,milk,.42);" +
@@ -612,6 +612,7 @@
   // The page's own sections (not the hero, not sections inside sections) and the footer. Looked for again when the
   // page changes, since moving between pages swaps the page in place.
   function scan() {
+    calm = !document.querySelector(".home-hero");
     var els = Array.prototype.filter.call(document.querySelectorAll("main section, .site-footer"), function (el) {
       return !el.classList.contains("home-hero") && !(el.parentElement && el.parentElement.closest("section"));
     });
@@ -625,6 +626,11 @@
     cues.forEach(function (c) { io.observe(c.el); });
     readRoom();
   }
+  // every page but the home page: snow from the moment it opens (not only once the haze has risen), and calmer,
+  // fewer flakes and fainter, so a page for reading never gets busy
+  var calm = !document.querySelector(".home-hero");
+  // (CALM_AIR: the snow falls in the clear air above the haze too, as if the haze were that thick there)
+  var CALM_SNOW = 0.5, CALM_ICE = 0.5, CALM_AMT = 0.7, CALM_AIR = 0.6;
   var scanTimer = 0;
   new MutationObserver(function () {
     clearTimeout(scanTimer);
@@ -877,13 +883,14 @@
     gl.uniform1f(iceP.u("uT"), t);
     gl.uniform1f(iceP.u("uFocus"), FOCUS);
     gl.uniform1f(iceP.u("uCocB"), 0.026);
-    gl.uniform1f(iceP.u("uAmt"), 1);
+    gl.uniform1f(iceP.u("uAmt"), calm ? CALM_AMT : 1);
+    gl.uniform1f(iceP.u("uCovMin"), calm ? CALM_AIR : 0);
     gl.uniform4fv(iceP.u("uLP"), LP);
     gl.uniform4fv(iceP.u("uLC"), LC);
     gl.uniform4fv(iceP.u("uBA"), BA);
     gl.uniform4fv(iceP.u("uBB"), BB);
     gl.bindVertexArray(iceVao[pcur]);
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, NB);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, calm ? Math.max(1, Math.round(NB * CALM_ICE)) : NB);
     gl.bindVertexArray(null);
   }
   function drawSnow(t) {
@@ -902,14 +909,15 @@
     gl.uniform1f(snowP.u("uT"), t);
     gl.uniform1f(snowP.u("uFocus"), FOCUS);
     gl.uniform1f(snowP.u("uCoc"), 6);
-    gl.uniform1f(snowP.u("uAmt"), 3.2);
+    gl.uniform1f(snowP.u("uAmt"), calm ? 3.2 * CALM_AMT : 3.2);
+    gl.uniform1f(snowP.u("uCovMin"), calm ? CALM_AIR : 0);
     gl.uniform1f(snowP.u("uPxMax"), pxMax);
     gl.uniform1f(snowP.u("uDpr"), sharpScale);
     gl.uniform3f(snowP.u("uCold"), 0.1, 0.115, 0.145);
     gl.uniform4fv(snowP.u("uBA"), BA);
     gl.uniform4fv(snowP.u("uBB"), BB);
     gl.bindVertexArray(snowVao[pcur]);
-    gl.drawArrays(gl.POINTS, NB, NS);
+    gl.drawArrays(gl.POINTS, NB, calm ? Math.round(NS * CALM_SNOW) : NS);
     gl.bindVertexArray(null);
   }
 
@@ -960,7 +968,7 @@
       pick();
     }
     // (only with the room: without it the page keeps its flat layout, which the haze has no place in)
-    var active = prog > 0 && (document.documentElement.classList.contains("has-room") || !!SW.force);
+    var active = (prog > 0 || (calm && hasSnow)) && (document.documentElement.classList.contains("has-room") || !!SW.force);
     var full = active && prog >= 1 && !SW.nofront;
     if (document.documentElement.classList.contains("haze-full") !== full) document.documentElement.classList.toggle("haze-full", full);
     if (!active) {

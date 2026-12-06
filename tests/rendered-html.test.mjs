@@ -307,7 +307,10 @@ test("uses event photography for completed archive cards and galleries", async (
   assert.match(indexHtml, /frequency-shift-001-01\.webp/);
   assert.match(indexHtml, /world-cup-01\.webp/);
   assert.match(indexHtml, /dopamine-01\.webp/);
-  assert.match(indexHtml, /two-stage mini festival at Club SAW/i);
+  // cards other than the featured one keep to the picture, date and title; a night's summary is on its own page
+  assert.doesNotMatch(indexHtml, /two-stage mini festival at Club SAW/i);
+  const festHtml = await (await render("/archive/frequency-fest")).text();
+  assert.match(festHtml, /two-stage mini festival at Club SAW/i);
 
   const photoArchive = await render("/archive/frequency-shift-003");
   const photoHtml = await photoArchive.text();

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { AnnouncementCountdown, announcementPending } from "@/components/announcement-countdown";
 import { HomeHero } from "@/components/home-hero";
 import { archives } from "@/content/archives";
-import { eventEndTime, formatEventDate, getNextEvent, ticketLabel } from "@/content/events";
+import { eventEndTime, formatEventDate, getNextEvent, getPastEvents, ticketLabel } from "@/content/events";
 import { eventStatusLabels } from "@/content/types";
 
 const firstNight = [...archives].sort((a, b) => a.dateIso.localeCompare(b.dateIso))[0];
@@ -27,6 +27,13 @@ const reel = archives
       .map((i) => night.gallery[i])
       .filter(Boolean),
   );
+
+// under the reel, the flyers of past nights drift the other way. Each flyer has a copy 480 wide beside it
+// (`name-480.webp` in public/media/events/). The page carries each flyer once; public/home-page.js repeats them in
+// the browser until the row is as long as the photographs' row.
+const flyers = getPastEvents()
+  .filter((event) => event.coverImage)
+  .map((event) => ({ src: event.coverImage!.replace(/\.webp$/, "-480.webp"), alt: event.coverAlt || `${event.title} flyer` }));
 
 /** a photograph's smaller copy (archive-media.ts makes one 480 and one 800 wide of any wider than those) */
 function sized(image: { src: string; width: number }, width: 480 | 800) {
@@ -122,7 +129,7 @@ export default function HomePage() {
           </div>
         ) : (
           <>
-            <AnnouncementCountdown />
+            <AnnouncementCountdown withTeaser />
             <p className="empty-state" data-reveal="up" data-countdown-after hidden={announcementPending()}>
               Upcoming events will show up here.
             </p>
@@ -202,19 +209,36 @@ export default function HomePage() {
             Open the archive
           </Link>
         </div>
-        <div className="home-reel" aria-label="Photos from past nights" data-reveal="up">
-          <div className="home-reel__track">
-            {reel.map((image) => (
-              <img
-                key={image.src}
-                src={sized(image, 480)}
-                alt={image.alt}
-                width={image.width}
-                height={image.height}
-                loading="lazy"
-                decoding="async"
-              />
-            ))}
+        <div className="home-reel" aria-label="Photos and flyers from past nights" data-reveal="up">
+          <div className="home-reel__rows">
+            <div className="home-reel__track">
+              {reel.map((image) => (
+                <img
+                  key={image.src}
+                  src={sized(image, 480)}
+                  alt={image.alt}
+                  width={image.width}
+                  height={image.height}
+                  loading="lazy"
+                  decoding="async"
+                />
+              ))}
+            </div>
+            {flyers.length ? (
+              <div className="home-reel__track home-reel__track--flyers">
+                {flyers.map((flyer) => (
+                  <img
+                    key={flyer.src}
+                    src={flyer.src}
+                    alt={flyer.alt}
+                    width={480}
+                    height={600}
+                    loading="lazy"
+                    decoding="async"
+                  />
+                ))}
+              </div>
+            ) : null}
           </div>
         </div>
       </section>

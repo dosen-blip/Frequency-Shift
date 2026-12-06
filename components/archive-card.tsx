@@ -1,6 +1,17 @@
 import Link from "next/link";
 import type { ArchiveRecord } from "@/content/types";
 
+// "16 photographs · 6 videos", "1 video", or "Event record" for a night kept by its flyer and details alone
+export function archiveCount(entry: ArchiveRecord) {
+  const photos = entry.gallery.length;
+  const videos = entry.videos?.length ?? 0;
+  const parts = [
+    photos ? `${photos} photograph${photos === 1 ? "" : "s"}` : "",
+    videos ? `${videos} video${videos === 1 ? "" : "s"}` : "",
+  ].filter(Boolean);
+  return parts.length ? parts.join(" · ") : "Event record";
+}
+
 type ArchiveCardProps = {
   entry: ArchiveRecord;
   revealIndex?: number;
@@ -8,6 +19,8 @@ type ArchiveCardProps = {
 
 export function ArchiveCard({ entry, revealIndex = 0 }: ArchiveCardProps) {
   const cover = entry.gallery[entry.coverImageIndex];
+  // a night with no photographs yet shows its flyer
+  const flyer = cover ? undefined : entry.flyer;
   const featureImages = (entry.featureImageIndices ?? [])
     .map((imageIndex) => entry.gallery[imageIndex])
     .filter(Boolean);
@@ -20,7 +33,7 @@ export function ArchiveCard({ entry, revealIndex = 0 }: ArchiveCardProps) {
     >
       <Link href={`/archive/${entry.slug}`} aria-label={`View ${entry.title} archive`}>
         <div
-          className={`archive-card__visual${cover ? " archive-card__visual--photo" : " archive-card__visual--record"}`}
+          className={`archive-card__visual${cover ? " archive-card__visual--photo" : flyer ? " archive-card__visual--photo archive-card__visual--flyer" : " archive-card__visual--record"}`}
           aria-hidden="true"
         >
           {featureImages.length ? (
@@ -63,21 +76,37 @@ export function ArchiveCard({ entry, revealIndex = 0 }: ArchiveCardProps) {
                 decoding="async"
               />
             </picture>
+          ) : flyer ? (
+            <>
+              <img className="archive-card__flyer-fill" src={flyer.small} alt="" width={480} height={600} loading="lazy" decoding="async" />
+              <img
+                className="archive-card__flyer"
+                src={flyer.src}
+                srcSet={`${flyer.small} 480w, ${flyer.src} ${flyer.width}w`}
+                sizes="(max-width: 760px) 60vw, 18rem"
+                alt=""
+                width={flyer.width}
+                height={flyer.height}
+                loading="lazy"
+                decoding="async"
+              />
+            </>
           ) : null}
           <span className="archive-card__index">{entry.archiveLabel}</span>
-          {cover ? null : <span className="archive-card__mark">F/S</span>}
+          {cover || flyer ? null : <span className="archive-card__mark">F/S</span>}
         </div>
         <div className="archive-card__overlay">
           <div className="archive-card__meta">
+            {/* on phones the kind of night sits here, beside the date, instead of on the picture */}
+            <span className="archive-card__kind" aria-hidden="true">{entry.archiveLabel}</span>
             <time dateTime={entry.dateIso}>{entry.dateLabel}</time>
-            <span>
-              {entry.gallery.length
-                ? `${entry.gallery.length} photographs${entry.videos?.length ? ` · ${entry.videos.length} videos` : ""}`
-                : "Event record"}
+            <span className="archive-card__count">
+              {archiveCount(entry)}
             </span>
           </div>
           <h2>{entry.title}</h2>
-          <p className="archive-card__summary">{entry.summary}</p>
+          {/* only the featured card carries its summary: the others keep to their date, count and title */}
+          {entry.featured ? <p className="archive-card__summary">{entry.summary}</p> : null}
           <span className="archive-card__action button button--ghost">
             {entry.gallery.length ? "View archive" : "Read record"}
           </span>
