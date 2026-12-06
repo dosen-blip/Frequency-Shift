@@ -176,6 +176,8 @@ export const archives: ArchiveRecord[] = [
     eventSlug: "frequency-fest",
     gallery: archiveGalleries["frequency-fest"],
     coverImageIndex: 0,
+    featured: true,
+    featureImageIndices: [17, 3, 7],
     photoCredit: "@catherine.archambault · additional supplied set uncredited",
     sourceNote: "The announcement confirms the venue, date, two-stage format, and lineup. Catherine Archambault is credited on the published gallery source; the later thank-you post also credits Szeming Wu for event photography. Twelve additional originals were selected from the Club SAW photo folder supplied directly for this site update.",
     sourceLinks: [

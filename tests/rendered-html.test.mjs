@@ -297,20 +297,23 @@ test("uses event photography for completed archive cards and galleries", async (
   const indexResponse = await render("/archive");
   const indexHtml = await indexResponse.text();
   assert.match(indexHtml, /archive-card archive-card--featured/);
-  assert.equal((indexHtml.match(/<article class="archive-card archive-card--featured"/g) ?? []).length, 1);
+  // the big nights take the full width: Techno Special and Frequency Fest
+  assert.equal((indexHtml.match(/<article class="archive-card archive-card--featured"/g) ?? []).length, 2);
   assert.match(indexHtml, /archive-card archive-card--featured[\s\S]*?View Techno Special archive/);
+  assert.match(indexHtml, /archive-card archive-card--featured[\s\S]*?View Frequency Fest Vol\. 1 archive/);
   assert.ok(indexHtml.indexOf("View Techno Special archive") < indexHtml.indexOf("View Frequency Fest Vol. 1 archive"));
-  assert.match(indexHtml, /frequency-fest-01\.webp/);
+  assert.match(indexHtml, /frequency-fest-18\.webp/);
   assert.ok(
     indexHtml.indexOf("Frequency Fest Vol. 1") < indexHtml.indexOf("Frequency Shift 001"),
   );
   assert.match(indexHtml, /frequency-shift-001-01\.webp/);
   assert.match(indexHtml, /world-cup-01\.webp/);
   assert.match(indexHtml, /dopamine-01\.webp/);
-  // cards other than the featured one keep to the picture, date and title; a night's summary is on its own page
-  assert.doesNotMatch(indexHtml, /two-stage mini festival at Club SAW/i);
-  const festHtml = await (await render("/archive/frequency-fest")).text();
-  assert.match(festHtml, /two-stage mini festival at Club SAW/i);
+  // the big cards carry their summary; the others keep to the picture, date and title, the summary on their own page
+  assert.match(indexHtml, /two-stage mini festival at Club SAW/i);
+  assert.doesNotMatch(indexHtml, /sunset boat party on the Ottawa River/i);
+  const boatHtml = await (await render("/archive/boat-party")).text();
+  assert.match(boatHtml, /sunset boat party on the Ottawa River/i);
 
   const photoArchive = await render("/archive/frequency-shift-003");
   const photoHtml = await photoArchive.text();
