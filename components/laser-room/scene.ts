@@ -247,6 +247,8 @@ export type LaserRoomOptions = {
   onLight?: (light: RoomLight) => void;
   /** the page's cards on the screen right now: they stand on the floor as lightboxes while the camera looks down */
   cards?: () => CardLight[];
+  /** something the first page hangs in its bay besides its neon (see Fixture) */
+  fixture?: (room: FixtureRoom) => Fixture;
   quality?: "full" | "phone";
   /** one finished frame, no loop (reduced motion) */
   still?: boolean;
@@ -311,6 +313,44 @@ export type BayInit = {
   anchor?: () => Box | null;
   page?: () => { at: number; end: number };
   cards?: () => CardLight[];
+  /** something hung in the bay besides its neon (see Fixture) */
+  fixture?: (room: FixtureRoom) => Fixture;
+};
+
+/**
+ * Something hung in a bay besides its neon, made by a module of its own (the Events page's mirror ball:
+ * disco-ball.ts, loaded through fixtures.ts). The room hands it what it needs to belong there: the scene, for what
+ * it throws on the wall and the floor (drawn with the room's own frame, so it is turned with it, see present), and
+ * the beams as they are packed for the shaders, to reflect them. It draws itself over every frame the screen is
+ * shown, with the camera where it is right then, so it moves on every frame however often the room is drawn, and
+ * never through the turning of a finished frame (which knows only flat things: the wall, the floor, the neon's face).
+ */
+export type FixtureRoom = {
+  /** three.js itself, so a fixture's module needn't bundle its own */
+  three: typeof THREE;
+  renderer: THREE.WebGLRenderer;
+  scene: THREE.Scene;
+  /** the beams, as the laser pass has them (see writeBeams): `max` of them at most */
+  beams: { uBeamCount: { value: number }; uBeamO: { value: THREE.Vector4[] }; uBeamD: { value: THREE.Vector4[] }; uBeamC: { value: THREE.Vector4[] }; max: number };
+  phone: boolean;
+  /** the room is just starting (its first frames, and the few it times to choose its pace): a fixture's own start
+   * (compiling its programs, its first draw) waits, so the timing is of the room alone */
+  starting: () => boolean;
+};
+/** where the bay hangs it: the page's box for it (CSS pixels in the room's canvas, as at the top of the page), the
+ * screen in pixels and in world units at the wall (z = 0), the bay's middle along the wall, and its floor */
+export type FixturePlace = { box: Box | null; w: number; h: number; halfW: number; halfH: number; camZ: number; x: number; floorY: number };
+/** the room's state for the frame about to be drawn */
+export type FixtureWorld = { time: number; floorY: number; light: RoomLight; palette: [Vec3, Vec3]; tube: THREE.Color; signLight: number };
+export type Fixture = {
+  place(at: FixturePlace): void;
+  world(at: FixtureWorld): void;
+  /** beams of its own for the room's show to draw this frame, with the rest (the mirror ball's: a laser striking it
+   * and the rays it sends off); `travelling`: the camera is on its way between pages */
+  beams?(out: Beam[], at: { travelling: boolean; palette: [Vec3, Vec3] }): void;
+  /** over the frame on the screen (already drawn to it), with the camera now */
+  draw(camera: THREE.PerspectiveCamera): void;
+  dispose(): void;
 };
 
 export async function createLaserRoom(container: HTMLElement, opts: LaserRoomOptions): Promise<LaserRoom | null> {
@@ -451,6 +491,9 @@ export async function createLaserRoom(container: HTMLElement, opts: LaserRoomOpt
   );
   scene.add(floor);
 
+  // what a bay's fixture is handed (see Fixture)
+  const fixtureRoom: FixtureRoom = { three: THREE, renderer, scene, beams: { ...beamU, max: tier.beams }, phone: quality === "phone", starting: () => timing || draws < 12 };
+
   // ------------------------------------------------------------------ the bays
   // The site is one long room. Each page hangs its neon in a bay of the wall of its own, one screen wide, side by
   // side in the order the pages run (see travel.ts). Going from one page to another, the camera travels along the
@@ -505,6 +548,7 @@ export async function createLaserRoom(container: HTMLElement, opts: LaserRoomOpt
     anchor?: () => Box | null;
     page?: () => { at: number; end: number };
     cards?: () => CardLight[];
+    fixture?: Fixture;
     /** the page's scroll (screens, eased), how far the camera has turned down to the floor, how far down the page */
     at: number;
     end: number;
@@ -626,6 +670,7 @@ export async function createLaserRoom(container: HTMLElement, opts: LaserRoomOpt
       anchor: hooks.anchor,
       page: hooks.page,
       cards: hooks.cards,
+      fixture: hooks.fixture?.(fixtureRoom),
       at: 0,
       end: 0,
       travel: 0,
@@ -636,6 +681,8 @@ export async function createLaserRoom(container: HTMLElement, opts: LaserRoomOpt
   }
 
   function dropBay(b: Bay) {
+    b.fixture?.dispose();
+    b.fixture = undefined;
     scene.remove(b.mesh, b.aura);
     occScene.remove(b.occ);
     (b.mesh.material as THREE.Material).dispose();
@@ -644,7 +691,7 @@ export async function createLaserRoom(container: HTMLElement, opts: LaserRoomOpt
     b.aura.geometry.dispose();
   }
 
-  bays.push(makeBay(firstKey, sign, opts.look ?? {}, 0, { anchor: opts.anchor, page: opts.page, cards: opts.cards }, opts.settled !== undefined && !opts.launch && !still));
+  bays.push(makeBay(firstKey, sign, opts.look ?? {}, 0, { anchor: opts.anchor, page: opts.page, cards: opts.cards, fixture: opts.fixture }, opts.settled !== undefined && !opts.launch && !still));
   bays[0].at = Math.max(0, opts.page?.().at ?? 0);
 
   // ------------------------------------------------------------------ dust
@@ -963,6 +1010,7 @@ export async function createLaserRoom(container: HTMLElement, opts: LaserRoomOpt
     pageRig.sheetTop = [logoX + 0.3, floorY + 6.5, 6];
     pageRig.sign = [logoX, logoY, logoW / 2, logoH / 2];
     pageRig.floorY = floorY;
+    b.fixture?.place({ box: box && box.w > 0 ? box : null, w, h, halfW, halfH, camZ: CAM_Z, x: X, floorY });
   }
 
   // ------------------------------------------------------------------ the room's light, from its bays
@@ -1037,8 +1085,9 @@ export async function createLaserRoom(container: HTMLElement, opts: LaserRoomOpt
       if (b.power < 0.004) continue;
       const [, oy, oz] = b.o;
       const [, dy, dz] = b.d;
-      // a beam ends where it meets the floor or the wall, or fades out well past the viewer
-      let length = 40;
+      // a beam ends where it meets the floor or the wall, or fades out well past the viewer (or sooner, where it
+      // meets something on the way: see Fixture beams)
+      let length = b.stop ?? 40;
       let lands = false;
       if (dy < -1e-4 && (floorY - oy) / dy < length) {
         length = (floorY - oy) / dy;
@@ -1513,6 +1562,8 @@ export async function createLaserRoom(container: HTMLElement, opts: LaserRoomOpt
       playBay(travel.from!, beat, showOpen, since, 1 - smoother(0.3, 0.8, e), played);
       playBay(cur, beat, showOpen, since, smoother(0.2, 0.7, e), played);
     } else playBay(cur, beat, showOpen, since, 1, played);
+    // and what hangs in the bays adds its own (the mirror ball, when a laser strikes it)
+    for (const b of bays) b.fixture?.beams?.(played.beams, { travelling: moving, palette: b.palette });
     const beams = played.beams;
     // the page takes the show's light as the show plays it (in its two colours, whatever they are in this room)
     shareLight(beams, near.light, beat, bar, flash, showOpen, travelled);
@@ -1521,6 +1572,7 @@ export async function createLaserRoom(container: HTMLElement, opts: LaserRoomOpt
     lightTheFog(beams, travelled);
     writeBeams(beams, travelled, floorY);
     writeSheets(layers.lasers ? played.sheets : []);
+    for (const b of bays) b.fixture?.world({ time, floorY, light: roomLight, palette, tube: b.tube[0], signLight: b.light });
     const gain = moving ? travel.from!.gain + (cur.gain - travel.from!.gain) * e : cur.gain;
     lasers.uniforms.uGain.value = (1 + 0.35 * rush) * gain;
     placeCards(moving ? null : cur);
@@ -1840,6 +1892,8 @@ export async function createLaserRoom(container: HTMLElement, opts: LaserRoomOpt
     }
     g.uWarp.value = warp;
     grade.render(renderer, bufP, bufP, 0, false);
+    // what hangs in front of the neon, over the frame as it is shown (see Fixture)
+    for (const b of bays) b.fixture?.draw(viewCam);
     presented++;
   }
 
@@ -1970,7 +2024,10 @@ export async function createLaserRoom(container: HTMLElement, opts: LaserRoomOpt
     raf = requestAnimationFrame(tick);
     const gap = now - lastTick;
     lastTick = now;
-    if (!visible || document.hidden || frozenAt !== undefined) {
+    // (public/after-hero-haze.js: once the haze below the hero covers the whole screen it sets html.haze-full and the
+    // room is hidden under it, so it need not be drawn; never mid-travel, when a page is being put in place)
+    const covered = !travel.from && document.documentElement.classList.contains("haze-full");
+    if (!visible || document.hidden || frozenAt !== undefined || covered) {
       last = lastView = now;
       part = 0;
       // a travel that ran its time while nothing was drawn has arrived all the same

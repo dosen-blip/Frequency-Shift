@@ -1,3 +1,4 @@
+import { fixtureFor, warmFixture } from "./fixtures";
 import { ROOMS, roomLayout, type Room, type RoomName } from "./rooms";
 import { createLaserRoom, type BayInit, type Box, type CardLight, type LaserRoom, type RoomLight } from "./scene";
 import { BPM, type Vec3 } from "./show";
@@ -44,6 +45,9 @@ export type PageBay = {
 export async function mountLaserHero(stage: HTMLElement, opts: MountOptions = {}): Promise<LaserRoom | null> {
   const base = opts.base ?? "";
   const container = opts.container ?? stage;
+  // what hangs in this page's room besides its neon (the Events page's mirror ball) is fetched alongside the rest
+  const hung = ROOMS[stage.dataset.room as RoomName]?.fixture;
+  if (hung) warmFixture(hung).catch(() => {});
   // A page opened where it has no size at all (a hidden tab or pane) would measure its sign at nothing: wait until
   // it has one, before anything is measured or the phone's quality is chosen
   await sized(container, opts.signal);
@@ -78,6 +82,7 @@ export async function mountLaserHero(stage: HTMLElement, opts: MountOptions = {}
     onShow: showStarted,
     page: first.init.page,
     cards: first.init.cards,
+    fixture: first.init.fixture,
     onLight: light,
     textures: {
       albedo: `${base}/media/laser-room/floor-albedo${suffix}.webp`,
@@ -172,6 +177,8 @@ function pageBay(
       anchor: () => (room ? (mark ? rel(mark) : null) : lockup ? rel(lockup) : null),
       page: ctx.path?.page,
       cards: cards?.visible,
+      // (it takes the pointer where it hangs, so it needs the page's box for it)
+      fixture: room?.fixture && mark ? fixtureFor(room.fixture, mark) : undefined,
     },
     enter() {
       ctx.colours(colours);

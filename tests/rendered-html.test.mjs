@@ -100,6 +100,28 @@ test("gives every other page a laser room of its own", async () => {
   }
 });
 
+test("hangs the mirror ball in the Events room, and nowhere else", async () => {
+  // the Events page's sign is the mirror ball (components/laser-room/disco-ball.ts), hung in a square box; a night's
+  // own page keeps its own room and neon (play)
+  const events = await (await render("/events")).text();
+  assert.match(events, /data-room="events"/);
+  assert.match(events, /class="room-mark" style="--room-aspect:1"/);
+  const night = await (await render("/events/frequency-shift-014")).text();
+  assert.match(night, /data-room="event"/);
+  const rooms = await readFile(new URL("../components/laser-room/rooms.ts", import.meta.url), "utf8");
+  assert.match(rooms, /fixture: "mirror-ball"/);
+  assert.equal(rooms.match(/fixture: "/g)?.length, 1);
+
+  // the practice site's wall-sign picker is gone (no page offers a choice of signs), and so is the Sets page's
+  // 3D television
+  await assert.rejects(readFile(`${builtClientRoot}try-signs.js`, "utf8"));
+  assert.doesNotMatch(events, /try-signs/);
+  assert.doesNotMatch(rooms, /TRY_SIGN|fs-try-sign/);
+  const sets = await (await render("/sets")).text();
+  assert.doesNotMatch(sets, /sets-tv/);
+  await assert.rejects(readFile(new URL("../components/laser-room/sets-tv.ts", import.meta.url)));
+});
+
 test("keeps the neon hover field broad and its flicker trail persistent", async () => {
   const component = await readFile(neonWordmarkPath, "utf8");
   const styles = await readFile(globalStylesPath, "utf8");

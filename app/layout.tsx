@@ -73,8 +73,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <script src="/announcement-countdown.js" defer />
         {/* recorded sets play in place when pressed (components/set-player.tsx) */}
         <script src="/set-player.js" defer />
-        {/* TEMPORARY: wall-sign options to compare (public/try-signs.js); remove once chosen */}
-        <script src="/try-signs.js" defer />
       </body>
     </html>
   );

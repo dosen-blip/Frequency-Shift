@@ -6346,13 +6346,16 @@ html.has-room :is(.home-memory__grid figure, .archive-gallery figure, .archive-f
 
 /* Light on the glass ---------------------------------------------------------
    The cursor is a small light held over the glass (public/glass-light.js places
-   it on every pane within reach). On the face: a pool, a hot core, colour
-   fringes turned toward the light, a second image off the back face. Through
-   the slab: the light fans out pink to cyan toward the far side and leaves as a
-   glow on the far edge. On the bevel nearest the light: a crisp bright line,
-   glowing out past the edge and in across the glass, its colours parted along
-   it. Every piece is drawn once at a fixed size and only moved, turned,
-   stretched and faded, so the light never repaints a pane. */
+   it on every pane within reach). The glass is a thick slab, so the light does
+   not sit on it as a spot: on the face it is a soft, uneven glow in three loose
+   clouds that follow at different paces, thinner over the middle and gathering
+   toward the edges; inside, the light runs to the edges and lights a soft band
+   just within them, brightest nearest the light; what enters off-centre comes
+   out faintly on the far side, pink nearer the light and cyan further on; and
+   the bevel nearest the light catches a fine line. Faces stay pale so the
+   light never tints the writing. Every piece is drawn once at a fixed size and
+   only moved, turned, stretched and faded; the masks that shape the light to
+   each pane are drawn once per size by the script. */
 .glint-host {
   position: relative;
 }
@@ -6364,20 +6367,13 @@ html.has-room :is(.home-memory__grid figure, .archive-gallery figure, .archive-f
   z-index: 3;
   border-radius: inherit;
   contain: strict;
-  opacity: 0;
   pointer-events: none;
   visibility: hidden;
-  transition:
-    opacity 480ms ease,
-    visibility 0s linear 480ms;
 }
 
+/* the script fades each piece in and out itself */
 .glint.is-lit {
-  opacity: 1;
   visibility: visible;
-  transition:
-    opacity 200ms ease,
-    visibility 0s;
 }
 
 html:not(.has-room) .glint {
@@ -6386,6 +6382,7 @@ html:not(.has-room) .glint {
 
 /* the pane's own shape (the glint reaches past it on every side) */
 .glint__face,
+.glint__slab,
 .glint__inner,
 .glint__bevel {
   position: absolute;
@@ -6394,9 +6391,9 @@ html:not(.has-room) .glint {
   border-radius: inherit;
 }
 
-/* the bevel: a crisp line one and a half pixels wide round the edge */
+/* the bevel: a fine line round the edge */
 .glint__bevel {
-  padding: 2px;
+  padding: 1.5px;
   -webkit-mask:
     linear-gradient(#000 0 0) content-box,
     linear-gradient(#000 0 0);
@@ -6407,9 +6404,12 @@ html:not(.has-room) .glint {
   mask-composite: exclude;
 }
 
-/* just inside the edge, fading in across the glass, and just outside it, fading
-   out into the room: soft bands drawn to the pane's own shape, corners and all
-   (the script draws each pane's two masks once, from its size and radius) */
+/* masks drawn to each pane's own shape, corners and all: the face thinning
+   unevenly toward the middle, a wide soft band inside the edge where the light
+   gathers, a narrow one just inside it, and one just outside it fading into the
+   room */
+.glint__face,
+.glint__slab,
 .glint__inner,
 .glint__outer {
   -webkit-mask-repeat: no-repeat;
@@ -6439,114 +6439,123 @@ html:not(.has-room) .glint {
   will-change: transform, opacity;
 }
 
-/* on the face */
-.glint__pool {
-  --size: 28rem;
+/* on the face: three clouds of pale light. The first sits on the light and is
+   the broadest; the second is lumpy and turns slowly as the light crosses the
+   pane; the third trails furthest and is drawn out while the pointer moves. */
+.glint__glow-a {
+  --size: 40rem;
   background: radial-gradient(
     closest-side,
-    rgba(255, 150, 215, 0.38),
-    color-mix(in srgb, var(--room-mix) 16%, transparent) 40%,
+    rgba(255, 238, 249, 0.18),
+    rgba(255, 230, 246, 0.145) 12%,
+    rgba(255, 222, 242, 0.1) 30%,
+    rgba(255, 218, 241, 0.05) 50%,
+    rgba(255, 215, 240, 0.018) 72%,
+    rgba(255, 215, 240, 0.004) 90%,
     transparent
   );
 }
 
-/* the core: wide and soft, no blunt hot spot, easing out like real glow */
-.glint__core {
-  --size: 11rem;
-  background: radial-gradient(
-    closest-side,
-    rgba(255, 246, 252, 0.5),
-    rgba(255, 236, 248, 0.38) 12%,
-    rgba(255, 222, 242, 0.22) 30%,
-    rgba(255, 208, 236, 0.1) 55%,
-    rgba(255, 200, 232, 0.03) 80%,
-    transparent
-  );
-}
-
-/* the core's colours parted by the glass, along the line from the middle of the
-   pane to the light: pink on the far side of the core, cyan on the near */
-.glint__fringe {
-  --size: 13rem;
-  background:
-    radial-gradient(closest-side at 58% 50%, rgba(255, 50, 165, 0.36), rgba(255, 50, 165, 0.14) 45%, rgba(255, 50, 165, 0.04) 75%, transparent),
-    radial-gradient(closest-side at 42% 50%, rgba(40, 200, 255, 0.32), rgba(40, 200, 255, 0.12) 45%, rgba(40, 200, 255, 0.03) 75%, transparent);
-}
-
-.glint__ghost {
-  --size: 3.4rem;
-  background: radial-gradient(closest-side, rgba(215, 243, 255, 0.3), rgba(215, 243, 255, 0.08) 55%, transparent);
-}
-
-/* through the slab: a fan of light from the core to the far side, its colours
-   spreading apart as it goes; drawn 420px long and stretched to fit */
-.glint .glint__fan {
-  width: 420px;
-  height: 260px;
-  margin: -130px 0 0;
-  transform-origin: 0 50%;
-  background: conic-gradient(
-    from 68deg at 0% 50%,
-    rgba(255, 50, 165, 0) 0deg,
-    rgba(255, 50, 165, 0.12) 7deg,
-    rgba(255, 50, 165, 0.26) 15deg,
-    rgba(255, 232, 246, 0.22) 22deg,
-    rgba(40, 200, 255, 0.26) 29deg,
-    rgba(40, 200, 255, 0.12) 37deg,
-    rgba(40, 200, 255, 0) 44deg,
-    transparent 44deg
-  );
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 16%, rgba(0, 0, 0, 0.6) 50%, rgba(0, 0, 0, 0.22) 85%, transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 16%, rgba(0, 0, 0, 0.6) 50%, rgba(0, 0, 0, 0.22) 85%, transparent);
-}
-
-/* the near bevel, turned with the light: pink leads one way along the edge and
-   cyan the other, round a white-hot middle */
-.glint__edge-near {
+.glint__glow-b {
   --size: 26rem;
   background:
-    radial-gradient(closest-side, #fff, rgba(255, 240, 249, 0.95) 22%, rgba(255, 236, 247, 0.3) 45%, rgba(255, 236, 247, 0) 62%),
-    radial-gradient(closest-side at 50% 40%, #ff3ca8, rgba(255, 60, 168, 0.7) 45%, transparent),
-    radial-gradient(closest-side at 50% 60%, #36ccff, rgba(54, 204, 255, 0.65) 45%, transparent);
+    radial-gradient(30% 20% at 36% 44%, rgba(255, 232, 247, 0.15), rgba(255, 232, 247, 0.055) 55%, transparent),
+    radial-gradient(20% 32% at 64% 60%, rgba(255, 214, 238, 0.14), rgba(255, 214, 238, 0.05) 55%, transparent),
+    radial-gradient(24% 15% at 58% 27%, rgba(226, 244, 255, 0.12), rgba(226, 244, 255, 0.04) 55%, transparent),
+    radial-gradient(14% 24% at 24% 70%, rgba(255, 226, 244, 0.1), rgba(255, 226, 244, 0.03) 55%, transparent),
+    radial-gradient(16% 12% at 78% 40%, rgba(255, 236, 248, 0.08), transparent);
+}
+
+.glint__glow-c {
+  --size: 20rem;
+  background: radial-gradient(
+    closest-side,
+    rgba(232, 246, 255, 0.13),
+    rgba(225, 242, 255, 0.07) 36%,
+    rgba(220, 240, 255, 0.02) 70%,
+    transparent
+  );
+}
+
+/* light that entered off-centre crossing toward the far side, its colours
+   parting as it goes: drawn 420px long, stretched to fit, kept faint */
+.glint .glint__spread {
+  width: 420px;
+  height: 240px;
+  margin: -120px 0 0;
+  transform-origin: 0 50%;
+  background:
+    radial-gradient(38% 34% at 38% 50%, rgba(255, 90, 185, 0.075), rgba(255, 90, 185, 0.025) 60%, transparent),
+    radial-gradient(40% 40% at 72% 50%, rgba(60, 205, 255, 0.07), rgba(60, 205, 255, 0.022) 60%, transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 22%, #000 70%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 22%, #000 70%, transparent);
+}
+
+/* inside the slab: the light gathered in the band along the edge. Pale where
+   the light is, pink drawn up and to the left and cyan down and to the right,
+   the way the glass's own sheens fall, so the colours never swap sides */
+.glint__slab-near {
+  --size: 46rem;
+  background:
+    radial-gradient(closest-side, rgba(255, 236, 248, 0.23), rgba(255, 228, 245, 0.15) 24%, rgba(255, 222, 242, 0.075) 50%, rgba(255, 222, 242, 0.024) 76%, transparent),
+    radial-gradient(closest-side at 44% 44%, rgba(255, 70, 175, 0.16), rgba(255, 70, 175, 0.05) 55%, transparent),
+    radial-gradient(closest-side at 56% 56%, rgba(50, 200, 255, 0.14), rgba(50, 200, 255, 0.04) 55%, transparent);
+}
+
+.glint__slab-far {
+  --size: 22rem;
+  background: radial-gradient(closest-side, rgba(120, 220, 255, 0.24), rgba(120, 220, 255, 0.08) 45%, transparent);
+}
+
+/* the near bevel: a fine pale line, pink above and cyan below it */
+.glint__edge-near {
+  --size: 22rem;
+  background:
+    radial-gradient(closest-side, rgba(255, 246, 251, 0.6), rgba(255, 238, 248, 0.36) 25%, rgba(255, 236, 247, 0.1) 55%, transparent 72%),
+    radial-gradient(closest-side at 46% 44%, rgba(255, 70, 175, 0.5), rgba(255, 70, 175, 0.16) 50%, transparent),
+    radial-gradient(closest-side at 54% 56%, rgba(54, 204, 255, 0.45), rgba(54, 204, 255, 0.14) 50%, transparent);
 }
 
 .glint__inner-near {
-  --size: 22rem;
+  --size: 18rem;
   background:
-    radial-gradient(closest-side, rgba(255, 235, 247, 0.85), rgba(255, 235, 247, 0) 40%),
-    radial-gradient(closest-side at 50% 42%, rgba(255, 60, 168, 0.7), rgba(255, 60, 168, 0.2) 50%, transparent),
-    radial-gradient(closest-side at 50% 58%, rgba(54, 204, 255, 0.6), rgba(54, 204, 255, 0.16) 50%, transparent);
+    radial-gradient(closest-side, rgba(255, 235, 247, 0.34), rgba(255, 235, 247, 0.08) 40%, transparent 70%),
+    radial-gradient(closest-side at 46% 44%, rgba(255, 70, 175, 0.24), rgba(255, 70, 175, 0.06) 50%, transparent),
+    radial-gradient(closest-side at 54% 56%, rgba(54, 204, 255, 0.2), rgba(54, 204, 255, 0.05) 50%, transparent);
 }
 
 .glint__outer-near {
-  --size: 20rem;
+  --size: 16rem;
   background:
-    radial-gradient(closest-side, rgba(255, 200, 235, 0.7), rgba(255, 200, 235, 0) 40%),
-    radial-gradient(closest-side at 50% 40%, rgba(255, 40, 160, 0.65), transparent),
-    radial-gradient(closest-side at 50% 60%, rgba(40, 200, 255, 0.45), transparent);
+    radial-gradient(closest-side, rgba(255, 210, 238, 0.28), rgba(255, 210, 238, 0.06) 45%, transparent),
+    radial-gradient(closest-side at 46% 44%, rgba(255, 50, 165, 0.26), transparent),
+    radial-gradient(closest-side at 54% 56%, rgba(40, 200, 255, 0.2), transparent);
 }
 
 /* the far bevel, where the light that crossed the slab comes out */
 .glint__edge-far {
-  --size: 18rem;
-  background: radial-gradient(closest-side, #e9fbff, #7fe0ff 25%, rgba(54, 204, 255, 0.35) 60%, transparent);
+  --size: 16rem;
+  background: radial-gradient(closest-side, rgba(220, 248, 255, 0.55), rgba(127, 224, 255, 0.3) 30%, rgba(54, 204, 255, 0.08) 62%, transparent);
 }
 
 .glint__inner-far {
-  --size: 16rem;
-  background: radial-gradient(closest-side, rgba(127, 224, 255, 0.6), rgba(127, 224, 255, 0.15) 55%, transparent);
+  --size: 14rem;
+  background: radial-gradient(closest-side, rgba(127, 224, 255, 0.26), rgba(127, 224, 255, 0.07) 55%, transparent);
 }
 
 .glint__outer-far {
-  --size: 11rem;
-  background: radial-gradient(closest-side, rgba(54, 204, 255, 0.5), rgba(54, 204, 255, 0.1) 55%, transparent);
+  --size: 10rem;
+  background: radial-gradient(closest-side, rgba(54, 204, 255, 0.22), rgba(54, 204, 255, 0.05) 55%, transparent);
 }
 
 /* ---------- The haze below the hero (public/after-hero-haze.js) ----------
-   Pink smoke with a few laser beams that strike on as each section comes into
-   view. It sits just above the laser room (z-index -2) and under the page, and
-   fades up over the room as the visitor scrolls past the first screen: the room
-   keeps the hero, the haze takes the rest. */
+   A room of pink haze, lit by lamps off the screen's edges and by the laser
+   rigs that strike on as each section comes into view, with snow and a few
+   big ice crystals in winter. It sits just above the laser room (z-index -2)
+   and under the page, drawn with transparency: as the visitor scrolls past
+   the first screen a bank of it rises up the screen and swallows the room,
+   and sinks again on the way back up. It is shown only with the room (no room,
+   as with reduced motion: the page keeps its flat layout). */
 .after-hero-haze {
   position: fixed;
   inset: 0;
@@ -6559,12 +6568,15 @@ html:not(.has-room) .glint {
 }
 
 /* the home page's room is its hero's fixed stage (z-index 0), with the sections
-   above it (z-index 1): the haze joins the stage's layer, painted after it */
-body:has(.home-hero) .after-hero-haze {
+   above it (z-index 1, while the room runs): the haze joins the stage's layer,
+   painted after it. (Without the room the sections are not lifted, and a haze
+   at 0 would cover them.) */
+html.has-room body:has(.home-hero) .after-hero-haze {
   z-index: 0;
 }
 
-/* once the haze has fully covered the room, the room need not be composited */
+/* once the haze has fully covered the room, the room need not be composited
+   (and the room stops drawing: scene.ts reads the same class) */
 html.haze-full :is(.room-host, .room-stage, .home-hero__stage) {
   visibility: hidden;
 }
@@ -6903,7 +6915,8 @@ body::after {
 }
 
 /* Concrete panels: the laser room's own concrete pressed faintly into the glass
-   of the panels, the cards and the top menu. */
+   of the panels and the cards. The top menu stays clean smoked glass: with the
+   concrete in it, the bar changed texture as the page scrolled under it. */
 html.has-room
   :is(
     .home-event__content,
@@ -6925,9 +6938,6 @@ html.has-room
   background-blend-mode: soft-light, normal, normal, normal, normal;
 }
 
-html .site-header,
-html .site-header.is-scrolled,
-html.has-room .site-header.is-scrolled,
 html.has-room :is(.event-card, .archive-card > a) {
   background-image: url("/media/laser-room/floor-albedo-phone.webp");
   background-size: 420px;

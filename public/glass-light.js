@@ -1,19 +1,24 @@
 // Light on the glass. The site's panels, cards, buttons, dock and event bar are glass ("Glass, the buttons' way" in
 // app/globals.css); the cursor is a small light held over them. This places that light on every pane within reach,
-// and the styles under "Light on the glass" draw what a slab of glass does with it:
+// and the styles under "Light on the glass" draw what a thick slab of glass does with it:
 //
-//   - on its face: a pool where the light falls, a hot core, colour fringes round the core turned toward the light,
-//     and a fainter second image off the back face
-//   - through it: light that enters the slab travels on through it and fans out, pink to cyan, toward the far side
-//     (dispersion), coming out as a glow on the far edge
-//   - on its edges: the bevel nearest the light catches it as a crisp bright line, glowing out past the edge and in
-//     across the glass, its colours parted along the edge; the far bevel catches the light that came through
+//   - on its face: a soft, uneven glow where the light falls, no hard spot. It is three loose clouds of light that
+//     follow the pointer at different paces, so the glow smears a little while the pointer moves and gathers again
+//     when it rests, and it thins over the middle of the pane and gathers toward the edges, unevenly, as light does
+//     in a slab of slightly uneven thickness (a mask drawn once per pane)
+//   - through it: light caught inside the slab runs to its edges, so a soft band just inside the edge glows,
+//     brightest nearest the light and fading round the pane; light that enters off-centre crosses the slab and comes
+//     out faintly on the far side, pink nearer the light and cyan further on (dispersion, kept faint)
+//   - on its edges: the bevel nearest the light catches it as a fine line, glowing a little out past the edge and in
+//     across the glass; the far bevel catches the light that came through
 //
-// Light reaching a pane from just off its edge still lights that edge and still crosses the glass, so panes catch
-// the light before the cursor is over them. Everything is drawn once at a fixed size and then only moved, turned,
-// stretched and faded (transform and opacity), so the light never repaints a pane however large. The light glides
-// after the pointer on a critically damped spring, as a reflection slides on glass. Mice and trackpads only, never
-// touch. Plain script: it runs in the static export, which ships no React.
+// Light reaching a pane from just off its edge still lights that edge, so panes catch the light before the cursor is
+// over them. Every piece eases in as the light arrives and out as it leaves, a little slower going than coming.
+// Everything is drawn once at a fixed size and then only moved, turned, stretched and faded (transform and opacity),
+// so the light never repaints a pane however large; the masks that shape it to each pane are drawn once per size.
+// Mice and trackpads only, never touch. Plain script: it runs in the static export, which ships no React.
+//
+// To judge one layer alone, add ?glint=face,slab,spread,edge (any of them) to the address.
 (function () {
   var fine = window.matchMedia && matchMedia("(hover: hover) and (pointer: fine)");
   if (!fine || !fine.matches) return;
@@ -37,17 +42,28 @@
     ".next-bar",
   ].join(",");
   var REACH = 190; // px beyond a pane at which its edge starts to catch the light
-  var FACE_REACH = 28; // px beyond a pane at which its face stops showing the light
+  var FACE_REACH = 36; // px beyond a pane at which its face stops showing the light
   var OUT = 26; // px the glint reaches past the pane for the glow outside its edge (matches --glint-out)
-  var FAN = 420; // px: the length the fan is drawn at (matches .glint__fan's width)
-  var SPRING = 26; // rad/s: the light's spring; higher follows tighter
+  var SPREAD = 420; // px: the length the far-side spread is drawn at (matches .glint__spread's width)
+  // the light's springs (rad/s): the main glow, then two looser clouds that trail it, so the light has some weight
+  var SPRINGS = [15, 9.5, 6];
+  var EASE_IN = 0.16; // s: how quickly a piece brightens toward where it should be
+  var EASE_OUT = 0.38; // s: and how slowly it lets go
+
+  var PIECES = ["glowA", "glowB", "glowC", "spread", "slab", "slabFar", "edge", "farEdge", "inner", "farInner", "outer", "farOuter"];
+  var GROUP = { glowA: "face", glowB: "face", glowC: "face", spread: "spread", slab: "slab", slabFar: "slab" };
+  var only = /[?&]glint=([^&]*)/.exec(location.search);
+  only = only ? decodeURIComponent(only[1]).split(",") : null;
+  function shown(name) {
+    return !only || only.indexOf(GROUP[name] || "edge") >= 0;
+  }
 
   var reduce = matchMedia("(prefers-reduced-motion: reduce)");
   var panes = [];
   var dirty = true;
   var lit = [];
   var pointer = null;
-  var light = null;
+  var lights = null;
   var last = 0;
   var raf = 0;
 
@@ -63,21 +79,22 @@
     root.setAttribute("aria-hidden", "true");
     root.innerHTML =
       '<span class="glint__outer"><i class="glint__outer-near" data-p="outer"></i><i class="glint__outer-far" data-p="farOuter"></i></span>' +
-      '<span class="glint__face"><i class="glint__pool" data-p="pool"></i><i class="glint__fan" data-p="fan"></i>' +
-      '<i class="glint__fringe" data-p="fringe"></i><i class="glint__core" data-p="core"></i><i class="glint__ghost" data-p="ghost"></i></span>' +
+      '<span class="glint__face"><i class="glint__glow-a" data-p="glowA"></i><i class="glint__glow-b" data-p="glowB"></i>' +
+      '<i class="glint__glow-c" data-p="glowC"></i><i class="glint__spread" data-p="spread"></i></span>' +
+      '<span class="glint__slab"><i class="glint__slab-near" data-p="slab"></i><i class="glint__slab-far" data-p="slabFar"></i></span>' +
       '<span class="glint__inner"><i class="glint__inner-near" data-p="inner"></i><i class="glint__inner-far" data-p="farInner"></i></span>' +
       '<span class="glint__bevel"><i class="glint__edge-near" data-p="edge"></i><i class="glint__edge-far" data-p="farEdge"></i></span>';
     if (getComputedStyle(el).position === "static") el.classList.add("glint-host");
     el.appendChild(root);
-    g = { root: root, w: -1, h: -1 };
+    g = { root: root, w: -1, h: -1, k: 1, op: {}, to: {}, tf: {}, seed: Math.random() };
     var pieces = root.querySelectorAll("i");
     for (var i = 0; i < pieces.length; i++) g[pieces[i].getAttribute("data-p")] = pieces[i].style;
+    for (var k = 0; k < PIECES.length; k++) g.op[PIECES[k]] = g.to[PIECES[k]] = 0;
     el.__glint = g;
     return g;
   }
 
-  // The soft bands just inside and just outside a pane's edge, as masks drawn to its exact shape: a blurred
-  // rounded rectangle cut by a sharp one. Drawn once per pane size, so the edges never show seams at the corners
+  // The masks that shape the light to a pane: drawn once per pane size, so they never show seams at the corners
   // and cost nothing while the light moves.
   function svg(w, h, body) {
     return (
@@ -93,23 +110,59 @@
     return Math.max(0, v).toFixed(1);
   }
 
+  // a band just inside the edge, fading in across the glass: a blurred rounded rectangle cut out of a sharp one
+  function band(w, h, r, width, soft) {
+    return svg(
+      n(w),
+      n(h),
+      "<defs><filter id='f' x='-50%' y='-50%' width='200%' height='200%'><feGaussianBlur stdDeviation='" +
+        n(width / soft) +
+        "'/></filter><mask id='m'><rect width='100%' height='100%' fill='white'/><rect x='" +
+        n(width) + "' y='" + n(width) + "' width='" + n(w - 2 * width) + "' height='" + n(h - 2 * width) +
+        "' rx='" + n(r - width * 0.6) + "' fill='black' filter='url(#f)'/></mask></defs>" +
+        "<rect width='100%' height='100%' fill='white' mask='url(#m)'/>",
+    );
+  }
+
   function shape(el, g, b) {
     var w = b.width;
     var h = b.height;
     var short = Math.min(w, h);
     var r = Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, short / 2);
-    var band = Math.min(20, short * 0.4);
     var o = OUT;
-    var inner = svg(
+    // the face: full toward the edges, thinner over the middle, and not evenly so: a few soft patches where the
+    // slab is a touch thicker or thinner, placed at random for each pane
+    var mid = Math.min(short * 0.32, 120);
+    var rnd = g.seed;
+    function next() {
+      rnd = (rnd * 9301 + 49297) % 233280 / 233280 + 0.137;
+      rnd -= Math.floor(rnd);
+      return rnd;
+    }
+    // patches about a hand's width across whatever the pane's size, so a long list is as uneven as a small card
+    var size = Math.min(short * 0.24, 130);
+    var count = Math.max(3, Math.min(18, Math.round((w * h) / (2.4 * size * size))));
+    var patches = "";
+    for (var i = 0; i < count; i++) {
+      patches +=
+        "<ellipse cx='" + n(w * next()) + "' cy='" + n(h * next()) +
+        "' rx='" + n(size * (0.6 + 0.8 * next())) + "' ry='" + n(size * (0.5 + 0.7 * next())) +
+        "' fill='" + (i % 2 ? "white" : "black") + "' opacity='" + (0.14 + 0.16 * next()).toFixed(2) + "' filter='url(#p)'/>";
+    }
+    var face = svg(
       n(w),
       n(h),
       "<defs><filter id='f' x='-50%' y='-50%' width='200%' height='200%'><feGaussianBlur stdDeviation='" +
-        n(band / 2.6) +
+        n(mid / 1.6) +
+        "'/></filter><filter id='p' x='-50%' y='-50%' width='200%' height='200%'><feGaussianBlur stdDeviation='" +
+        n(size * 0.4) +
         "'/></filter><mask id='m'><rect width='100%' height='100%' fill='white'/><rect x='" +
-        n(band) + "' y='" + n(band) + "' width='" + n(w - 2 * band) + "' height='" + n(h - 2 * band) +
-        "' rx='" + n(r - band * 0.6) + "' fill='black' filter='url(#f)'/></mask></defs>" +
+        n(mid) + "' y='" + n(mid) + "' width='" + n(w - 2 * mid) + "' height='" + n(h - 2 * mid) +
+        "' rx='" + n(r) + "' fill='#a2a2a2' filter='url(#f)'/>" + patches + "</mask></defs>" +
         "<rect width='100%' height='100%' fill='white' mask='url(#m)'/>",
     );
+    var slab = band(w, h, r, Math.min(46, short * 0.42), 2);
+    var inner = band(w, h, r, Math.min(16, short * 0.36), 2.6);
     var grow = o * 0.2;
     var outer = svg(
       n(w + 2 * o),
@@ -121,31 +174,27 @@
         "<rect x='" + n(o - grow) + "' y='" + n(o - grow) + "' width='" + n(w + 2 * grow) + "' height='" + n(h + 2 * grow) +
         "' rx='" + n(r + grow) + "' fill='white' filter='url(#f)' mask='url(#m)'/>",
     );
-    var innerStyle = g.root.querySelector(".glint__inner").style;
-    var outerStyle = g.root.querySelector(".glint__outer").style;
-    innerStyle.webkitMaskImage = innerStyle.maskImage = inner;
-    outerStyle.webkitMaskImage = outerStyle.maskImage = outer;
+    var masks = { face: face, slab: slab, inner: inner, outer: outer };
+    for (var k in masks) {
+      var s = g.root.querySelector(".glint__" + k).style;
+      s.webkitMaskImage = s.maskImage = masks[k];
+    }
     g.w = w;
     g.h = h;
+    // a button is all edge: its face and slab light are kept low, so it is lit no louder than a card
+    g.k = Math.max(0.35, Math.min(1, short / 160));
   }
 
-  function off(el) {
-    if (el.__glint) el.__glint.root.classList.remove("is-lit");
-  }
-
-  function at(style, x, y, turn, stretch) {
-    style.transform =
+  function at(x, y, turn, stretch) {
+    return (
       "translate(" +
       x.toFixed(1) +
       "px," +
       y.toFixed(1) +
       "px)" +
       (turn === undefined ? "" : " rotate(" + turn.toFixed(4) + "rad)") +
-      (stretch === undefined ? "" : " scaleX(" + stretch.toFixed(3) + ")");
-  }
-
-  function fade(style, v) {
-    style.opacity = Math.max(0, Math.min(1, v)).toFixed(3);
+      (stretch === undefined ? "" : " scaleX(" + stretch.toFixed(3) + ")")
+    );
   }
 
   // Not until React has taken over the page (on the development server and the hosted site): a light added to a
@@ -164,6 +213,104 @@
     return ready;
   }
 
+  // a critically damped spring: each light glides after the pointer and settles without overshooting
+  function follow(l, w, dt) {
+    l.vx += (w * w * (pointer.x - l.x) - 2 * w * l.vx) * dt;
+    l.vy += (w * w * (pointer.y - l.y) - 2 * w * l.vy) * dt;
+    l.x += l.vx * dt;
+    l.y += l.vy * dt;
+    return Math.abs(pointer.x - l.x) + Math.abs(pointer.y - l.y) + (Math.abs(l.vx) + Math.abs(l.vy)) / 60 > 0.2;
+  }
+
+  // place the pieces of one pane for the light where it is now, and say how bright each should be
+  function aim(g, b, dist) {
+    var L = lights[0];
+    var x = L.x - b.left;
+    var y = L.y - b.top;
+    var hw = b.width / 2;
+    var hh = b.height / 2;
+    var cx = x - hw;
+    var cy = y - hh;
+    var len = Math.sqrt(cx * cx + cy * cy) || 1;
+    var ux = cx / len;
+    var uy = cy / len;
+    // how far out from the middle the light is: 0 in the middle, 1 at the edge, more beyond it
+    var out = Math.max(Math.abs(cx) / (hw || 1), Math.abs(cy) / (hh || 1));
+    var inside = dist === 0;
+    var edgeOn = Math.min(1, out);
+    var face = inside ? 1 : Math.max(0, 1 - dist / FACE_REACH);
+    face *= face;
+    var t = 1 - dist / REACH;
+    var reach = t * t * (3 - 2 * t);
+    // the near bevel: brightest as the light grazes it, from either side
+    var bevel = inside ? 0.3 + 0.7 * edgeOn * edgeOn : reach;
+    // where light that came in near the pointer leaves the slab: straight on through the middle, at the far edge.
+    // From the very middle there is no "far side", so the light carried through fades to nothing there.
+    var sx = Math.abs(ux) * hh > Math.abs(uy) * hw ? hw / Math.abs(ux || 1) : hh / Math.abs(uy || 1);
+    var fx = hw - ux * sx;
+    var fy = hh - uy * sx;
+    var span = Math.sqrt((fx - x) * (fx - x) + (fy - y) * (fy - y));
+    var through = inside ? Math.pow(edgeOn, 1.6) : 0.75 * reach;
+
+    var to = g.to;
+    var k = g.k;
+    to.glowA = face * k;
+    to.glowB = face * (0.7 + 0.3 * edgeOn) * k;
+    to.glowC = face * k;
+    to.spread = inside ? through * k : 0;
+    to.slab = (inside ? 0.55 + 0.45 * edgeOn : 0.85 * reach) * k;
+    to.slabFar = through * 0.8 * k;
+    to.edge = bevel;
+    to.inner = bevel;
+    to.outer = inside ? edgeOn * edgeOn * 0.8 : reach;
+    to.farEdge = through;
+    to.farInner = through * 0.85;
+    to.farOuter = through * 0.6;
+
+    // the face's three clouds: the first on the light, the others trailing it, the second turning slowly with where
+    // the light is on the pane and the third drawn out along the way it is moving
+    var B = lights[1];
+    var C = lights[2];
+    put(g, "glowA", x, y);
+    put(g, "glowB", B.x - b.left, B.y - b.top, (x / (b.width || 1) - 0.5) * 1.1 + (y / (b.height || 1) - 0.5) * 0.7 + g.seed * 6);
+    var speed = Math.sqrt(C.vx * C.vx + C.vy * C.vy);
+    put(g, "glowC", C.x - b.left, C.y - b.top, Math.atan2(C.vy, C.vx || 1e-6), 1 + Math.min(0.6, speed / 1600));
+    put(g, "spread", x, y, Math.atan2(fy - y, fx - x), span / SPREAD);
+    put(g, "slab", x, y);
+    put(g, "slabFar", fx, fy);
+    put(g, "edge", x, y);
+    put(g, "inner", x, y);
+    put(g, "outer", x + OUT, y + OUT);
+    put(g, "farEdge", fx, fy);
+    put(g, "farInner", fx, fy);
+    put(g, "farOuter", fx + OUT, fy + OUT);
+  }
+
+  // move a piece, unless it is dark and staying dark, or already there
+  function put(g, name, x, y, turn, stretch) {
+    if (g.op[name] < 0.002 && g.to[name] < 0.002) return;
+    var t = at(x, y, turn, stretch);
+    if (g.tf[name] !== t) g[name].transform = g.tf[name] = t;
+  }
+
+  // ease every piece toward its brightness; say whether anything is still changing
+  function settle(g, dt) {
+    var busy = false;
+    for (var i = 0; i < PIECES.length; i++) {
+      var k = PIECES[i];
+      var want = shown(k) ? g.to[k] : 0;
+      var v = g.op[k];
+      if (v === want) continue;
+      var nv = v + (want - v) * (1 - Math.exp(-dt / (want > v ? EASE_IN : EASE_OUT)));
+      if (Math.abs(want - nv) < 0.008) nv = want;
+      else busy = true;
+      var o = nv.toFixed(3);
+      if (o !== g[k].opacity) g[k].opacity = o;
+      g.op[k] = nv;
+    }
+    return busy;
+  }
+
   function frame(now) {
     raf = 0;
     if (!owned()) {
@@ -174,105 +321,64 @@
       panes = Array.prototype.slice.call(document.querySelectorAll(SELECTOR));
       dirty = false;
     }
-    var dt = Math.min(0.05, last ? (now - last) / 1000 : 1 / 60);
+    var dt = Math.min(0.05, last && now - last < 200 ? (now - last) / 1000 : 1 / 60);
     last = now;
 
-    if (!pointer) {
-      lit.forEach(off);
-      lit = [];
-      light = null;
-      return;
+    var busy = false;
+    if (pointer) {
+      if (!lights || reduce.matches) {
+        lights = SPRINGS.map(function () {
+          return { x: pointer.x, y: pointer.y, vx: 0, vy: 0 };
+        });
+      } else {
+        for (var s = 0; s < SPRINGS.length; s++) if (follow(lights[s], SPRINGS[s], dt)) busy = true;
+      }
     }
-    if (!light || reduce.matches) light = { x: pointer.x, y: pointer.y, vx: 0, vy: 0 };
-    else {
-      // a critically damped spring: the light glides after the pointer and settles without overshooting
-      var w = SPRING;
-      light.vx += (w * w * (pointer.x - light.x) - 2 * w * light.vx) * dt;
-      light.vy += (w * w * (pointer.y - light.y) - 2 * w * light.vy) * dt;
-      light.x += light.vx * dt;
-      light.y += light.vy * dt;
-    }
-    var moving = Math.abs(pointer.x - light.x) + Math.abs(pointer.y - light.y) + Math.abs(light.vx) / 60 + Math.abs(light.vy) / 60 > 0.2;
 
     // read every pane's place first, then write, so the page is laid out once per frame
     var vh = innerHeight;
     var near = [];
-    for (var i = 0; i < panes.length; i++) {
-      var el = panes[i];
-      var r = el.getBoundingClientRect();
-      if (!r.width || r.bottom < -REACH || r.top > vh + REACH) continue;
-      var dx = Math.max(r.left - light.x, 0, light.x - r.right);
-      var dy = Math.max(r.top - light.y, 0, light.y - r.bottom);
-      var d = Math.sqrt(dx * dx + dy * dy);
-      if (d < REACH) near.push([el, r, d]);
+    if (pointer) {
+      var L = lights[0];
+      for (var i = 0; i < panes.length; i++) {
+        var el = panes[i];
+        var r = el.getBoundingClientRect();
+        if (!r.width || r.bottom < -REACH || r.top > vh + REACH) continue;
+        var dx = Math.max(r.left - L.x, 0, L.x - r.right);
+        var dy = Math.max(r.top - L.y, 0, L.y - r.bottom);
+        var d = Math.sqrt(dx * dx + dy * dy);
+        if (d < REACH) near.push([el, r, d]);
+      }
     }
 
     var nowLit = [];
     for (var j = 0; j < near.length; j++) {
       var p = near[j][0];
       var b = near[j][1];
-      var dist = near[j][2];
       var g = glint(p);
-      // the edge bands follow the pane's own corners: tell them its radius (again if the pane changes size)
+      // the masks follow the pane's own shape: draw them again if the pane changes size
       if (Math.abs(g.w - b.width) > 0.5 || Math.abs(g.h - b.height) > 0.5) shape(p, g, b);
-      // the light in the pane's own frame (its border box)
-      var x = light.x - b.left;
-      var y = light.y - b.top;
-      var hw = b.width / 2;
-      var hh = b.height / 2;
-      var cx = x - hw;
-      var cy = y - hh;
-      var len = Math.sqrt(cx * cx + cy * cy) || 1;
-      var ux = cx / len;
-      var uy = cy / len;
-      var turn = Math.atan2(uy, ux);
-      // how far out from the middle the light is: 0 in the middle, 1 at the edge, more beyond it
-      var out = Math.max(Math.abs(cx) / (hw || 1), Math.abs(cy) / (hh || 1));
-      var inside = dist === 0;
-      var edgeOn = Math.min(1, out);
-      var face = inside ? 1 : Math.max(0, 1 - dist / FACE_REACH);
-      var t = 1 - dist / REACH;
-      var reach = t * t * (3 - 2 * t);
-      // the near bevel: brightest as the light grazes it, from either side
-      var bevel = inside ? 0.65 + 0.35 * edgeOn : reach;
-      // where light that came in near the pointer leaves the slab: straight on through the middle, at the far edge
-      var sx = Math.abs(ux) * hh > Math.abs(uy) * hw ? hw / Math.abs(ux || 1) : hh / Math.abs(uy || 1);
-      var fx = hw - ux * sx;
-      var fy = hh - uy * sx;
-      var span = Math.sqrt((fx - x) * (fx - x) + (fy - y) * (fy - y));
-      // light carried through the glass: more the further off-centre it enters, and some even from just outside
-      var through = inside ? 0.25 + 0.75 * edgeOn : 0.8 * reach;
-
-      at(g.pool, x, y);
-      at(g.core, x, y);
-      at(g.fringe, x, y, turn);
-      at(g.ghost, x - ux * (6 + 18 * edgeOn), y - uy * (6 + 18 * edgeOn));
-      at(g.fan, x, y, Math.atan2(fy - y, fx - x), span / FAN);
-      at(g.edge, x, y, turn);
-      at(g.inner, x, y, turn);
-      at(g.outer, x + OUT, y + OUT, turn);
-      at(g.farEdge, fx, fy);
-      at(g.farInner, fx, fy);
-      at(g.farOuter, fx + OUT, fy + OUT);
-
-      fade(g.pool, face * (0.75 + 0.25 * edgeOn));
-      fade(g.core, face);
-      fade(g.fringe, face * (0.25 + 0.75 * edgeOn));
-      fade(g.ghost, face * 0.85);
-      fade(g.fan, through);
-      fade(g.edge, bevel);
-      fade(g.inner, bevel);
-      fade(g.outer, bevel);
-      fade(g.farEdge, through);
-      fade(g.farInner, through * 0.85);
-      fade(g.farOuter, through * 0.7);
+      aim(g, b, near[j][2]);
       if (!g.root.classList.contains("is-lit")) g.root.classList.add("is-lit");
+      if (settle(g, dt)) busy = true;
       nowLit.push(p);
     }
-    for (var m = 0; m < lit.length; m++) if (nowLit.indexOf(lit[m]) < 0) off(lit[m]);
+    // panes the light has left: let them go gently, where they were, and put them out once dark
+    for (var m = 0; m < lit.length; m++) {
+      var q = lit[m];
+      if (nowLit.indexOf(q) >= 0) continue;
+      var h = q.__glint;
+      if (!h) continue;
+      for (var k = 0; k < PIECES.length; k++) h.to[PIECES[k]] = 0;
+      if (settle(h, dt)) {
+        busy = true;
+        nowLit.push(q);
+      } else h.root.classList.remove("is-lit");
+    }
     lit = nowLit;
+    if (!pointer && !lit.length) lights = null;
 
-    if (moving) kick();
+    if (busy) kick();
   }
 
   document.addEventListener(

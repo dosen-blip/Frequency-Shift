@@ -1,3 +1,4 @@
+import { warmFixture } from "./fixtures";
 import type { PageBay } from "./mount";
 import { PAN_EASE, PAN_MS } from "./pan";
 import { ROOMS, roomLayout, type RoomName } from "./rooms";
@@ -152,6 +153,8 @@ export function installTravel({ scene, base, first, bayOf, signal }: Ctx) {
       }
       const name = doc?.querySelector("main [data-laser-stage]")?.getAttribute("data-room") as RoomName | null;
       const room = name ? ROOMS[name] : undefined;
+      // and what hangs there besides its neon (its module, fetched now)
+      if (room?.fixture) warmFixture(room.fixture).catch(() => {});
       // (the home page's sign is laid out from its page, so it can only be built once that is in place)
       if (room) return scene.preload(`room:${name}`, () => roomLayout(room, 240 * room.aspect, 240));
     });

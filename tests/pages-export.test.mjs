@@ -144,6 +144,22 @@ test("does not preload archive photography before it is needed", async () => {
   assert.equal(featurePreloads.length, 0);
 });
 
+test("exports the Events page's mirror ball as a file of its own, fetched only for the room that hangs it", async () => {
+  const events = await readFile(output("events/index.html"), "utf8");
+  assert.match(events, /data-laser-stage[^>]*data-room="events"/);
+  assert.match(events, /--room-aspect:1/);
+  const files = await readdir(output("laser-room"));
+  const ball = files.find((name) => /^disco-ball-[\w-]+\.js$/.test(name));
+  assert.ok(ball, "the mirror ball's module is exported beside the room's");
+  const room = await readFile(output("laser-room/laser-room.js"), "utf8");
+  // loaded by the room, next to itself, and only when a page's room has it
+  assert.ok(room.includes(`import(\`./${ball}\`)`) || room.includes(`import("./${ball}")`), "the room loads it beside itself");
+  const code = await readFile(output(`laser-room/${ball}`), "utf8");
+  // it borrows the room's three.js: no imports of its own, so it stays small
+  assert.doesNotMatch(code, /^import |[;}]import\s*[{*]|from"\.\//m);
+  assert.ok(Buffer.byteLength(code) < 40_000, "mirror ball module budget");
+});
+
 test("keeps the public boot path lightweight", async () => {
   const homepage = await readFile(output("index.html"), "utf8");
   const runtime = await readFile(output("static-pages.js"), "utf8");

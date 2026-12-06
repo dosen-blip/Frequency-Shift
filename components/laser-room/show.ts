@@ -8,7 +8,15 @@
 export type Vec3 = [number, number, number];
 
 /** `k`: the beam's place in its look, which stays put while the look plays (see playShow) */
-export type Beam = { o: Vec3; d: Vec3; color: Vec3; power: number; k?: number };
+export type Beam = {
+  o: Vec3;
+  d: Vec3;
+  color: Vec3;
+  power: number;
+  k?: number;
+  /** it ends this far along, before the wall or the floor (it meets something on the way: the mirror ball) */
+  stop?: number;
+};
 
 export type Rig = {
   /** above the sign, under the page's header */
