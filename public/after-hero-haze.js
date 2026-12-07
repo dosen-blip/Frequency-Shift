@@ -536,13 +536,15 @@
   var CYAN = winter ? [0.86, 0.95, 1] : [0.12, 0.78, 1];
   var SOFT = winter ? [0.7, 0.9, 1] : [1, 0.45, 0.8];
   // Lamps off the edges of the screen: where the light in the haze comes from. Pink low on the right, the strongest;
-  // cyan high on the left; violet above; a little magenta low on the left.
+  // cyan high on the left; violet above; a little magenta low on the left. LAMP_LEVEL keeps the whole haze a step
+  // darker than it was first drawn, so the sections' panels and photographs stay the brightest things on screen.
   var LAMPS = [
     { x: 1.05, y: 0.1, reach: 0.66, c: [1, 0.24, 0.58], i: 1.15 },
     { x: -0.06, y: 0.94, reach: 0.5, c: [0.14, 0.62, 1], i: 0.5 },
     { x: 0.62, y: 1.14, reach: 0.55, c: [0.55, 0.26, 0.95], i: 0.55 },
     { x: -0.04, y: -0.06, reach: 0.4, c: [1, 0.2, 0.5], i: 0.32 },
   ];
+  var LAMP_LEVEL = 0.74;
   var LP = new Float32Array(16);
   var LC = new Float32Array(16);
   function lamps(t) {
@@ -551,7 +553,7 @@
       var bx = 0.025 * Math.sin(t * 0.07 + i * 2.1);
       var by = 0.02 * Math.sin(t * 0.05 + i * 1.3);
       LP.set([(l.x <= 0 || l.x >= 1 ? (l.x >= 1 ? AR + (l.x - 1) : l.x) : l.x * AR) + bx, l.y + by, l.reach, 0], i * 4);
-      var k = SW.nolamps ? 0 : l.i * (0.92 + 0.08 * Math.sin(t * 0.11 + i));
+      var k = SW.nolamps ? 0 : LAMP_LEVEL * l.i * (0.92 + 0.08 * Math.sin(t * 0.11 + i));
       LC.set([l.c[0], l.c[1], l.c[2], k], i * 4);
     });
   }
@@ -627,10 +629,10 @@
     readRoom();
   }
   // every page but the home page: snow from the moment it opens (not only once the haze has risen), and calmer,
-  // fewer flakes and fainter, so a page for reading never gets busy
+  // fewer and fainter flakes and no big crystals at all, so a page for reading never gets busy
   var calm = !document.querySelector(".home-hero");
   // (CALM_AIR: the snow falls in the clear air above the haze too, as if the haze were that thick there)
-  var CALM_SNOW = 0.5, CALM_ICE = 0.5, CALM_AMT = 0.7, CALM_AIR = 0.6;
+  var CALM_SNOW = 0.35, CALM_ICE = 0, CALM_AMT = 0.6, CALM_AIR = 0.6;
   var scanTimer = 0;
   new MutationObserver(function () {
     clearTimeout(scanTimer);
@@ -691,7 +693,8 @@
     // (counts by the screen's width: as thick on a wide screen as a narrow one)
     var ar0 = innerWidth / innerHeight;
     NS = SW.nosnow ? 0 : Math.round(Math.max(300, Math.min(2600, (phone ? 1100 : 900) * ar0)));
-    NB = SW.noice ? 0 : Math.round(Math.max(3, Math.min(10, 4 * ar0)));
+    // the big crystals: a few, never a swarm (they drift across the words)
+    NB = SW.noice ? 0 : Math.round(Math.max(2, Math.min(5, 2.5 * ar0)));
     NT = NB + NS;
     var data = new Float32Array(Math.max(1, NT) * 8);
     // the big ones mostly near the plane in focus, one nearer (soft) and one or two further off
@@ -890,7 +893,7 @@
     gl.uniform4fv(iceP.u("uBA"), BA);
     gl.uniform4fv(iceP.u("uBB"), BB);
     gl.bindVertexArray(iceVao[pcur]);
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, calm ? Math.max(1, Math.round(NB * CALM_ICE)) : NB);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, calm ? Math.round(NB * CALM_ICE) : NB);
     gl.bindVertexArray(null);
   }
   function drawSnow(t) {

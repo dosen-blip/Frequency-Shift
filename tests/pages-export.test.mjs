@@ -166,8 +166,9 @@ test("keeps the public boot path lightweight", async () => {
 
   // (raised from 14,500 for the home page's highlight and photo reel: nineteen photographs, lazily loaded; then to
   // 20,000 for the past nights' flyers under the reel and the announcement's teaser photo, each sent once; then to
-  // 21,000 when each flyer became a link to its night)
-  assert.ok(Buffer.byteLength(homepage) < 21_000, "homepage HTML budget");
+  // 21,000 when each flyer became a link to its night; then to 23,000 for the featured night's stage, whose five
+  // photographs and their small frames each carry the sizes that keep them sharp, while the flyers' row went away)
+  assert.ok(Buffer.byteLength(homepage) < 23_000, "homepage HTML budget");
   assert.ok(Buffer.byteLength(runtime) < 15_000, "static runtime budget");
   assert.match(runtime, /prepareNeonCursor/);
   assert.doesNotMatch(homepage, /assets\/(?:framework|index)-[^"']+\.js/);

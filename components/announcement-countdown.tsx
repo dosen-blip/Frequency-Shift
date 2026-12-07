@@ -29,7 +29,6 @@ export function AnnouncementCountdown({ className = "", withTeaser = false }: { 
       data-countdown={teaser ? undefined : nextAnnouncement.at}
       data-reveal="up"
     >
-      <p className="countdown__label">Announcement · {nextAnnouncement.dateLabel}</p>
       <h2 className="countdown__heading">{nextAnnouncement.heading}</h2>
       <p className="countdown__clock" role="timer" aria-label={`Announcement on ${nextAnnouncement.dateLabel}`}>
         {UNITS.map((unit) => (

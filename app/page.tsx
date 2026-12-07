@@ -1,48 +1,35 @@
 import Link from "next/link";
 import { AnnouncementCountdown, announcementPending } from "@/components/announcement-countdown";
 import { HomeHero } from "@/components/home-hero";
-import { archives, getArchiveForEvent } from "@/content/archives";
-import { eventEndTime, formatEventDate, getNextEvent, getPastEvents, ticketLabel } from "@/content/events";
-import { eventStatusLabels } from "@/content/types";
+import { archives } from "@/content/archives";
+import { eventEndTime, getNextEvent, ticketLabel } from "@/content/events";
 
-const firstNight = [...archives].sort((a, b) => a.dateIso.localeCompare(b.dateIso))[0];
-const since = firstNight
-  ? new Date(`${firstNight.dateIso}T12:00:00Z`).toLocaleDateString("en-GB", {
-      month: "long",
-      year: "numeric",
-      timeZone: "UTC",
-    })
-  : null;
-
-// The highlight: Frequency Fest at Club SAW, in five of its photographs (the first one large)
+// The featured night: Frequency Fest at Club SAW, on a wide stage of five of its landscape photographs (gallery
+// positions, counted from 0). The first is shown as the page loads; public/home-page.js lets the small frames along
+// the stage's foot bring each one forward, and moves on by itself, slowly, until the visitor picks one.
 const highlight = archives.find((night) => night.slug === "frequency-fest");
-const highlightFrames = highlight ? [17, 7, 24, 25, 15].map((i) => highlight.gallery[i]).filter(Boolean) : [];
+const highlightFrames = highlight ? [16, 18, 26, 15, 24].map((i) => highlight.gallery[i]).filter(Boolean) : [];
 
-// the reel: two photographs from each of the other nights with photographs, in the archive's order
-const reel = archives
-  .filter((night) => night !== highlight && night.gallery.length)
-  .flatMap((night) =>
-    [...new Set([...(night.featureImageIndices ?? []), night.coverImageIndex, Math.floor(night.gallery.length / 2)])]
-      .slice(0, 2)
-      .map((i) => night.gallery[i])
-      .filter(Boolean),
-  );
-
-// under the reel, the flyers of past nights drift the other way. Each flyer has a copy 480 wide beside it
-// (`name-480.webp` in public/media/events/). The page carries each flyer once; public/home-page.js repeats them in
-// the browser until the row is as long as the photographs' row. Each flyer opens its night: the night's archive page,
-// or its event page if it has none.
-const flyers = getPastEvents()
-  .filter((event) => event.coverImage)
-  .map((event) => {
-    const night = getArchiveForEvent(event.slug);
-    return {
-      src: event.coverImage!.replace(/\.webp$/, "-480.webp"),
-      alt: event.coverAlt || `${event.title} flyer`,
-      href: night ? `/archive/${night.slug}` : `/events/${event.slug}`,
-      label: night ? `See ${night.title} in the archive` : `Open ${event.title} event details`,
-    };
-  });
+// the reel: a chosen set of the other nights' photographs, all landscape and in the room's own pink, red and blue
+// light (no black and white, no video stills), ordered so neighbouring colours alternate. Each pick is a night and the
+// photograph's number as its file is named (frequency-shift-003-02.webp is 2); a pick whose photo is gone is skipped.
+const reelPicks: Array<[slug: string, photo: number]> = [
+  ["world-cup", 3],
+  ["techno-special", 4],
+  ["frequency-shift-003", 2],
+  ["frequency-shift-001", 1],
+  ["world-cup", 4],
+  ["frequency-shift-003", 8],
+  ["frequency-shift-003", 15],
+  ["techno-special", 6],
+  ["world-cup", 2],
+  ["frequency-shift-001", 11],
+  ["frequency-shift-003", 11],
+  ["techno-special", 14],
+];
+const reel = reelPicks
+  .map(([slug, photo]) => archives.find((night) => night.slug === slug)?.gallery[photo - 1])
+  .filter((image) => image !== undefined);
 
 /** a photograph's smaller copy (archive-media.ts makes one 480 and one 800 wide of any wider than those) */
 function sized(image: { src: string; width: number }, width: 480 | 800) {
@@ -63,16 +50,6 @@ export default function HomePage() {
         aria-labelledby={featuredEvent ? "next-event-title" : undefined}
         aria-label={featuredEvent ? undefined : "Upcoming events"}
       >
-        {/* with nothing on sale the section is just the one line below, without its "Next event" label */}
-        {featuredEvent ? (
-          <div className="home-section-index" data-reveal="up">
-            <span>Next event</span>
-            <span>
-              {formatEventDate(featuredEvent.startsAt, { weekday: true })}
-              {featuredEvent.venue ? ` / ${featuredEvent.venue.split(" · ")[0]}` : ""}
-            </span>
-          </div>
-        ) : null}
         {featuredEvent ? (
           <div className="home-event__layout">
             <Link
@@ -93,7 +70,6 @@ export default function HomePage() {
               </span>
             </Link>
             <div className="home-event__content" data-reveal="up">
-              <p className="kicker">{eventStatusLabels[featuredEvent.status]}</p>
               <h2 id="next-event-title">{featuredEvent.title}</h2>
               <p className="home-event__summary">{featuredEvent.summary}</p>
               <dl className="home-event__facts">
@@ -146,70 +122,61 @@ export default function HomePage() {
         )}
       </section>
 
-      {highlight ? (
-        <section className="home-event home-highlight" aria-labelledby="highlight-title">
-          <div className="home-section-index" data-reveal="up">
-            <span>Highlight</span>
-            <span>
-              {[highlight.dateLabel, highlight.locationLabel?.split(" · ")[0]].filter(Boolean).join(" / ")}
-            </span>
+      {highlight && highlightFrames.length ? (
+        <section className="home-feature" aria-labelledby="feature-title" data-feature>
+          <div className="home-memory__heading home-feature__heading" data-reveal="clip">
+            <h2 id="feature-title">Featured media</h2>
           </div>
-          <div className="home-event__layout">
-            <Link
-              className="home-highlight__mosaic"
-              href={`/archive/${highlight.slug}`}
-              aria-label={`See every photo from ${highlight.title}`}
-            >
-              {highlightFrames.map((image, index) => (
-                <figure
-                  key={image.src}
-                  data-reveal="media"
-                  style={{ "--reveal-delay": `${index * 70}ms` } as React.CSSProperties}
-                >
-                  <img
-                    src={sized(image, index ? 480 : 800)}
-                    alt={image.alt}
-                    width={image.width}
-                    height={image.height}
-                    loading="lazy"
-                    decoding="async"
-                  />
-                </figure>
-              ))}
-            </Link>
-            <div className="home-event__content" data-reveal="up">
-              <p className="kicker">{highlight.archiveLabel}</p>
-              <h2 id="highlight-title">{highlight.title.replace(/ (\S+)$/, "\u00a0$1")}</h2>
-              <p className="home-event__summary">{highlight.summary}</p>
-              <dl className="home-event__facts">
-                <div>
-                  <dt>Date</dt>
-                  <dd>{highlight.dateLabel}</dd>
-                </div>
-                <div>
-                  <dt>Venue</dt>
-                  <dd>{highlight.locationLabel}</dd>
-                </div>
-                <div>
-                  <dt>Photos</dt>
-                  <dd>{highlight.gallery.length}</dd>
-                </div>
-              </dl>
-              <div className="home-event__actions">
-                <Link className="button button--ghost" href={`/archive/${highlight.slug}`}>
-                  See all {highlight.gallery.length} photos
-                </Link>
-              </div>
+          <div className="home-feature__stage" data-reveal="media">
+            {highlightFrames.map((image, index) => (
+              <img
+                key={image.src}
+                className="home-feature__frame"
+                data-frame={index}
+                data-shown={index === 0 ? "" : undefined}
+                aria-hidden={index === 0 ? undefined : true}
+                src={sized(image, 800)}
+                srcSet={image.srcSet}
+                sizes="(max-width: 760px) 100vw, min(100vw, 82rem)"
+                alt={image.alt}
+                width={image.width}
+                height={image.height}
+                loading="lazy"
+                decoding="async"
+              />
+            ))}
+            <div className="home-feature__copy">
+              <h3 id="highlight-title">{highlight.title.replace(/ (\S+)$/, "\u00a0$1")}</h3>
+              <p className="home-feature__facts">
+                <time dateTime={highlight.dateIso}>{highlight.dateLabel}</time>
+                {highlight.locationLabel ? <span>{highlight.locationLabel.split(" · ")[0]}</span> : null}
+              </p>
+              <p className="home-feature__summary">{highlight.summary}</p>
+              <Link className="button button--solid" href={`/archive/${highlight.slug}`}>
+                See all {highlight.gallery.length} photos
+              </Link>
             </div>
           </div>
+          {highlightFrames.length > 1 ? (
+            <div className="home-feature__frames" role="group" aria-label={`Photos from ${highlight.title}`}>
+              {highlightFrames.map((image, index) => (
+                <button
+                  key={image.src}
+                  type="button"
+                  className="home-feature__pick"
+                  data-show={index}
+                  aria-pressed={index === 0}
+                  aria-label={`Show photo ${index + 1} of ${highlightFrames.length}`}
+                >
+                  <img src={sized(image, 480)} alt="" width={image.width} height={image.height} loading="lazy" decoding="async" />
+                </button>
+              ))}
+            </div>
+          ) : null}
         </section>
       ) : null}
 
       <section className="home-memory" aria-labelledby="memory-title">
-        <div className="home-section-index" data-reveal="up">
-          <span>From the archive</span>
-          <span>{archives.length} nights on record</span>
-        </div>
         <div className="home-memory__heading">
           <div data-reveal="clip">
             <h2 id="memory-title">In case you missed it.</h2>
@@ -218,39 +185,26 @@ export default function HomePage() {
             Open the archive
           </Link>
         </div>
-        <div className="home-reel" aria-label="Photos and flyers from past nights" data-reveal="up">
-          <div className="home-reel__rows">
-            <div className="home-reel__track">
-              {reel.map((image) => (
-                <img
-                  key={image.src}
-                  src={sized(image, 480)}
-                  alt={image.alt}
-                  width={image.width}
-                  height={image.height}
-                  loading="lazy"
-                  decoding="async"
-                />
-              ))}
-            </div>
-            {flyers.length ? (
-              <div className="home-reel__track home-reel__track--flyers">
-                {flyers.map((flyer) => (
-                  <Link key={flyer.src} href={flyer.href} aria-label={flyer.label}>
-                    <img src={flyer.src} alt={flyer.alt} width={480} height={600} loading="lazy" decoding="async" />
-                  </Link>
-                ))}
-              </div>
-            ) : null}
+        <div className="home-reel" role="group" aria-label="Photos from past nights" data-reveal="up">
+          <div className="home-reel__track">
+            {reel.map((image) => (
+              <img
+                key={image.src}
+                src={sized(image, 800)}
+                srcSet={`${sized(image, 480)} 480w, ${sized(image, 800)} 800w`}
+                sizes="(max-width: 760px) 15rem, 26rem"
+                alt={image.alt}
+                width={image.width}
+                height={image.height}
+                loading="lazy"
+                decoding="async"
+              />
+            ))}
           </div>
         </div>
       </section>
 
       <section className="home-manifesto" aria-labelledby="manifesto-title">
-        <div className="home-section-index" data-reveal="up">
-          <span>About</span>
-          {since ? <span>Ottawa since {since}</span> : null}
-        </div>
         <div className="home-manifesto__layout">
           <h2 id="manifesto-title" data-reveal="clip">
             Ottawa’s underground,

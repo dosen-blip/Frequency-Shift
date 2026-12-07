@@ -33,7 +33,6 @@ export default async function EventPage({ params }: EventPageProps) {
   return (
     <article className="page-shell">
       <RoomStage room="event" />
-      <p className="eyebrow" data-reveal="up">{statusLabel}</p>
       <div className="detail-grid">
         <div className="detail-content">
           <h1 className="detail-title">{event.title}</h1>

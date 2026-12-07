@@ -92,20 +92,14 @@ export function ArchiveCard({ entry, revealIndex = 0 }: ArchiveCardProps) {
               />
             </>
           ) : null}
-          <span className="archive-card__index">{entry.archiveLabel}</span>
           {cover || flyer ? null : <span className="archive-card__mark">F/S</span>}
         </div>
         <div className="archive-card__overlay">
           <div className="archive-card__meta">
-            {/* on phones the kind of night sits here, beside the date, instead of on the picture */}
-            <span className="archive-card__kind" aria-hidden="true">{entry.archiveLabel}</span>
             <time dateTime={entry.dateIso}>{entry.dateLabel}</time>
-            <span className="archive-card__count">
-              {archiveCount(entry)}
-            </span>
           </div>
           <h2>{entry.title}</h2>
-          {/* only the featured card carries its summary: the others keep to their date, count and title */}
+          {/* only the featured card carries its summary: the others keep to their date and title */}
           {entry.featured ? <p className="archive-card__summary">{entry.summary}</p> : null}
           <span className="archive-card__action button button--ghost">
             {entry.gallery.length ? "View archive" : "Read record"}

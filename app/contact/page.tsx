@@ -53,7 +53,6 @@ export default function ContactPage() {
 
       <section className="contact-ways" aria-label="Ways to reach us">
         <div className="contact-way" data-reveal="up">
-          <p className="contact-way__label">Email</p>
           <a className="contact-way__address" href={mailto()}>
             {/* if it ever has to wrap, it wraps at the @ */}
             {siteConfig.email.split("@")[0]}
@@ -65,7 +64,6 @@ export default function ContactPage() {
           </a>
         </div>
         <div className="contact-way" data-reveal="up" style={{ "--reveal-delay": "70ms" } as React.CSSProperties}>
-          <p className="contact-way__label">Instagram</p>
           <a className="contact-way__address" href={siteConfig.instagram.href} target="_blank" rel="noreferrer">
             {siteConfig.instagram.handle}
           </a>

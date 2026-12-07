@@ -1,8 +1,9 @@
 @import "tailwindcss";
 
 /* Site typefaces, self-hosted under the SIL Open Font License
-   (licences in public/media/fonts). Fraunces sets headings; Instrument Sans
-   sets body copy, subheads, and controls; DM Mono sets dates and labels. */
+   (licences in public/media/fonts). Two only: Fraunces sets titles; Instrument
+   Sans sets everything else (reading text, subheads, controls, dates and
+   labels). */
 @font-face {
   font-family: "Fraunces";
   font-style: normal;
@@ -19,22 +20,6 @@
   src: url("/media/fonts/instrument-sans-latin-wght.woff2") format("woff2");
 }
 
-@font-face {
-  font-family: "DM Mono";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("/media/fonts/dm-mono-latin-400.woff2") format("woff2");
-}
-
-@font-face {
-  font-family: "DM Mono";
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-  src: url("/media/fonts/dm-mono-latin-500.woff2") format("woff2");
-}
-
 :root {
   --ink: #f2efe9;
   --paper: #050506;
@@ -47,8 +32,9 @@
   --line: rgba(242, 239, 233, 0.14);
   --font-display: "Fraunces", Georgia, "Times New Roman", serif;
   --font-body: "Instrument Sans", "Helvetica Neue", Arial, sans-serif;
-  /* One voice for dates, labels, and other metadata. */
-  --font-mono: "DM Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  /* Dates, labels and other metadata: the body face (the name stays, so the
+     rules that use it need not change; there is no third typeface). */
+  --font-mono: var(--font-body);
   /* Fraunces at its softest, with the wonky alternates, for headings. */
   --display-axes: "SOFT" 100, "WONK" 1;
   --space-1: 0.5rem;
@@ -1012,19 +998,6 @@ select {
   background: linear-gradient(180deg, #2a082d 0%, #110813 50%, #030304 100%);
 }
 
-.memory-strip {
-  display: grid;
-  grid-auto-columns: clamp(17rem, 42vw, 40rem);
-  grid-auto-flow: column;
-  gap: 1rem;
-  padding-bottom: 1.25rem;
-  overflow-x: auto;
-  overscroll-behavior-inline: contain;
-  scroll-snap-type: inline mandatory;
-  scrollbar-color: var(--signal) rgba(255, 255, 255, 0.08);
-}
-
-.memory-strip figure,
 .archive-gallery figure {
   margin: 0;
   overflow: hidden;
@@ -1033,12 +1006,6 @@ select {
   background: var(--panel);
 }
 
-.memory-strip figure {
-  height: clamp(22rem, 48vw, 34rem);
-  scroll-snap-align: center;
-}
-
-.memory-strip img,
 .archive-gallery img {
   display: block;
   width: 100%;
@@ -1422,39 +1389,6 @@ select {
   display: grid;
   gap: var(--space-4);
   align-self: start;
-}
-
-.archive-provenance {
-  display: grid;
-  gap: var(--space-4);
-  margin: 0;
-  padding: var(--space-4) 0;
-  border-block: 1px solid var(--line);
-}
-
-.archive-provenance dt {
-  color: #ed6aff;
-  font-size: 0.64rem;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.archive-provenance dd {
-  display: grid;
-  gap: 0.5rem;
-  margin: 0.3rem 0 0;
-  color: rgba(255, 255, 255, 0.72);
-  font-size: 0.82rem;
-  line-height: 1.5;
-}
-
-.archive-provenance a {
-  width: fit-content;
-  color: white;
-  overflow-wrap: anywhere;
-  text-decoration-color: rgba(237, 106, 255, 0.55);
-  text-underline-offset: 0.25em;
 }
 
 .archive-summary {
@@ -1968,19 +1902,6 @@ select {
     flex: none;
   }
 
-  .memory-strip {
-    grid-auto-columns: min(84%, 20rem);
-    gap: 0.75rem;
-    scroll-padding-inline: 0;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  .memory-strip figure {
-    height: auto;
-    aspect-ratio: 4 / 5;
-    scroll-snap-align: start;
-  }
-
   .archive-grid {
     grid-template-columns: 1fr;
     gap: 1.75rem;
@@ -2116,18 +2037,6 @@ select {
     margin-bottom: 0.75rem;
   }
 
-  .archive-provenance {
-    gap: 1.25rem;
-    padding: 1rem;
-  }
-
-  .archive-provenance a {
-    display: flex;
-    width: 100%;
-    min-height: 2.75rem;
-    align-items: center;
-  }
-
   .site-footer {
     padding-top: 3.5rem;
     padding-bottom: max(2rem, env(safe-area-inset-bottom));
@@ -2175,7 +2084,6 @@ select {
     min-width: 3rem;
     padding-inline: 0.65rem;
   }
-
 }
 
 @media (hover: none) and (pointer: coarse) {
@@ -3092,8 +3000,7 @@ select {
 
 .event-card,
 .archive-card > a,
-.home-event__visual,
-.home-memory__grid figure {
+.home-event__visual {
   transition:
     border-color var(--motion-control) ease,
     box-shadow 420ms ease,
@@ -3108,9 +3015,7 @@ select {
 .mobile-neon-enabled .archive-card > a.is-mobile-neon-active,
 .home-event__visual:hover,
 .home-event__visual:focus-visible,
-.mobile-neon-enabled .home-event__visual.is-mobile-neon-active,
-.home-memory__grid figure:hover,
-.mobile-neon-enabled .home-memory__grid figure.is-mobile-neon-active {
+.mobile-neon-enabled .home-event__visual.is-mobile-neon-active {
   border-color: rgba(235, 115, 193, 0.62);
   box-shadow:
     0 0 0.08rem rgba(255, 255, 255, 0.34),
@@ -3175,26 +3080,6 @@ select {
 .home-manifesto {
   padding: var(--space-7) var(--content-pad);
   border-top: 1px solid rgba(235, 115, 193, 0.22);
-}
-
-.home-section-index {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem 1.5rem;
-  justify-content: space-between;
-  margin-bottom: clamp(2rem, 4vw, 3.5rem);
-  padding-top: 0.75rem;
-  border-top: 1px solid rgba(242, 239, 233, 0.22);
-  color: rgba(242, 239, 233, 0.55);
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.home-section-index span:first-child {
-  color: var(--signal);
 }
 
 .home-event {
@@ -3480,57 +3365,6 @@ select {
 .home-memory__heading h2 {
   max-width: 12ch;
   font-size: clamp(3.4rem, 6.5vw, 6rem);
-}
-
-.home-memory__grid {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  grid-auto-rows: clamp(10rem, 18vw, 16rem);
-  gap: clamp(0.65rem, 1.2vw, 1rem);
-}
-
-.home-memory__grid figure {
-  position: relative;
-  grid-column: span 3;
-  margin: 0;
-  overflow: hidden;
-  border: 1px solid rgba(242, 239, 233, 0.15);
-  background: var(--panel);
-}
-
-.home-memory__grid figure:first-child {
-  grid-column: span 7;
-  grid-row: span 2;
-}
-
-.home-memory__grid figure:nth-child(2) {
-  grid-column: span 5;
-}
-
-.home-memory__grid figure:nth-child(3) {
-  grid-column: span 5;
-}
-
-.home-memory__grid figure:nth-child(4),
-.home-memory__grid figure:nth-child(5),
-.home-memory__grid figure:nth-child(6) {
-  grid-column: span 4;
-}
-
-.home-memory__grid img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  filter: saturate(0.82) contrast(1.03);
-  transition:
-    filter 500ms ease,
-    transform 700ms var(--motion-ease);
-}
-
-.home-memory__grid figure:hover img {
-  filter: saturate(1.05) contrast(1.02);
-  transform: scale(1.025);
 }
 
 .home-manifesto {
@@ -4055,10 +3889,6 @@ body.nav-open .next-bar {
     padding-block: clamp(4rem, 16vw, 6rem);
   }
 
-  .home-section-index {
-    margin-bottom: 2.75rem;
-  }
-
   .home-event__visual,
   .home-event__visual img {
     min-height: 0;
@@ -4092,31 +3922,6 @@ body.nav-open .next-bar {
   .home-memory__heading h2 {
     max-width: 100%;
     font-size: clamp(3rem, 13.5vw, 4.6rem);
-  }
-
-  .home-memory__grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-auto-rows: 12rem;
-  }
-
-  .home-memory__grid figure,
-  .home-memory__grid figure:first-child,
-  .home-memory__grid figure:nth-child(2),
-  .home-memory__grid figure:nth-child(3),
-  .home-memory__grid figure:nth-child(4),
-  .home-memory__grid figure:nth-child(5) {
-    grid-column: span 1;
-    grid-row: span 1;
-  }
-
-  .home-memory__grid figure:first-child {
-    grid-column: span 2;
-    grid-row: span 2;
-  }
-
-  .home-memory__grid figure:last-child {
-    grid-column: span 2;
-    min-height: 16rem;
   }
 
   .home-manifesto h2 {
@@ -4423,7 +4228,6 @@ html.has-neon-cursor * {
 .status,
 .meta-label,
 .detail-meta dt,
-.archive-provenance dt,
 .home-event__facts dt,
 .archive-card__meta,
 .archive-card__index,
@@ -4747,48 +4551,6 @@ html.has-room:not(.is-launching) .home-hero__scroll {
 /* Laser lines: the sections' hairlines become a beam seen edge on, brightest
    in the middle, its colour the show's, swelling on the beat. A hot spot runs
    along each one, a bar at a time. */
-html.has-room .home-section-index {
-  position: relative;
-  padding-top: 1.1rem;
-  border-top: 0;
-  color: rgba(242, 239, 233, 0.7);
-}
-
-html.has-room .home-section-index::before,
-html.has-room .home-section-index::after {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 2px;
-  content: "";
-  pointer-events: none;
-}
-
-html.has-room .home-section-index::before {
-  background: linear-gradient(
-    90deg,
-    transparent,
-    var(--laser-pink) 12%,
-    var(--tube-core) 50%,
-    var(--laser-cyan) 88%,
-    transparent
-  );
-  box-shadow: 0 0 6px color-mix(in srgb, var(--laser-pink) 45%, transparent);
-  opacity: 0.45;
-  transform: scaleY(0.6);
-}
-
-
-html.has-room .home-section-index::after {
-  background: radial-gradient(closest-side, #fff, color-mix(in srgb, var(--room-mix) 70%, transparent) 40%, transparent);
-  height: 0.6rem;
-  margin-top: -0.25rem;
-  width: 9rem;
-  right: auto;
-  filter: blur(1px);
-  display: none;
-}
 
 @keyframes room-run {
   from {
@@ -4797,14 +4559,6 @@ html.has-room .home-section-index::after {
   to {
     transform: translateX(calc(100vw - var(--content-pad) * 2));
   }
-}
-
-html.has-room .home-section-index span:first-child {
-  color: #ff9fd6;
-}
-
-html.has-room .home-section-index span + span {
-  color: #a9ecff;
 }
 
 /* Headings: lit by the room, a pink rim that breathes with the sign. Their
@@ -4870,7 +4624,6 @@ html.has-room .home-event .empty-state::after {
   pointer-events: none;
 }
 
-
 html.has-room .home-manifesto__copy,
 html.has-room .home-event .empty-state {
   position: relative;
@@ -4928,10 +4681,8 @@ html.has-room .home-event__visual:is(*, :hover, :focus-visible, .is-mobile-neon-
   animation: none;
 }
 
-
 /* a beam crossing the poster's face, once a bar */
-html.has-room .home-event__visual::after,
-html.has-room .home-memory__grid figure::after {
+html.has-room .home-event__visual::after {
   z-index: 3;
   border: 0;
   background: linear-gradient(
@@ -4949,11 +4700,6 @@ html.has-room .home-memory__grid figure::after {
   pointer-events: none;
   animation: room-scan calc(var(--room-bar-time) * 2) linear infinite;
   animation-play-state: paused;
-}
-
-html.has-room .home-memory__grid figure:hover::after {
-  opacity: 1;
-  animation-play-state: running;
 }
 
 @keyframes room-scan {
@@ -4982,63 +4728,6 @@ html.has-room .home-event__visual:focus-visible::after {
 
 /* Archive photos hang in the room: dark-edged prints, lit where the beams
    cross them */
-html.has-room .home-memory__grid {
-  padding-bottom: 1rem;
-}
-
-html.has-room .home-memory__grid figure {
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 0.9rem;
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--room-mix) 16%, transparent),
-    0 2rem 4rem -1.5rem rgba(0, 0, 0, 0.9);
-  /* the glow on the beat is a layer of its own, outside the print: so the
-     print no longer clips what is in it, and the photo keeps to its frame by
-     its own clip (which opens as it grows under the pointer, by as much) */
-  overflow: visible;
-}
-
-html.has-room .home-memory__grid img {
-  clip-path: inset(0 round calc(0.9rem - 1px));
-  transition:
-    filter 500ms ease,
-    transform 700ms var(--motion-ease),
-    clip-path 700ms var(--motion-ease);
-}
-
-html.has-room .home-memory__grid figure:hover img {
-  clip-path: inset(1.22% round calc(0.9rem - 1px));
-}
-
-html.has-room .home-memory__grid figure::before {
-  position: absolute;
-  inset: -1px;
-  border-radius: inherit;
-  box-shadow: 0 0 2.2rem color-mix(in srgb, var(--room-mix) 34%, transparent);
-  content: "";
-  opacity: 0;
-  pointer-events: none;
-}
-
-
-html.has-room .home-memory__grid figure:nth-child(2n)::after {
-  animation-delay: calc(var(--room-bar-time) * -0.5);
-}
-
-html.has-room .home-memory__grid figure:nth-child(3n)::after {
-  animation-delay: calc(var(--room-bar-time) * -1.2);
-}
-
-html.has-room .home-memory__grid img {
-  filter: saturate(1.08) contrast(1.06) brightness(calc(0.82 + 0.18 * var(--room-sign)));
-}
-
-html.has-room .home-memory__grid figure:hover {
-  border-color: rgba(160, 230, 255, 0.55);
-  box-shadow:
-    0 0 0 1px var(--laser-cyan),
-    0 0 1.4rem color-mix(in srgb, var(--laser-cyan) 35%, transparent);
-}
 
 /* Buttons. The main action is a lit tube: a pink tube inside smoked glass,
    humming with the room, striking on like the sign when you reach for it. */
@@ -5072,8 +4761,6 @@ html.has-room.has-room :is(.button--solid, .button--ghost, .header-cta):is(*, :h
 html.has-room.has-room .button--ghost:is(*, :hover, :focus-visible, .is-mobile-neon-active)::before {
   box-shadow: 0 0 1.2rem rgba(30, 200, 255, 0.32);
 }
-
-
 
 html.has-room .button--solid,
 html.has-room .header-cta {
@@ -5239,7 +4926,6 @@ html.has-room .site-header::after {
   pointer-events: none;
 }
 
-
 html.has-room .home-hero__scroll {
   color: #bff0ff;
   filter: drop-shadow(0 0 0.4rem var(--laser-cyan)) drop-shadow(0 0 1.2rem rgba(30, 200, 255, 0.5));
@@ -5307,11 +4993,9 @@ html.has-room .footer-bottom {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html.has-room .home-section-index::after,
   html.has-room .home-event__visual::after,
-  html.has-room .home-memory__grid figure::after,
-  html.has-room .button--ghost,
-  html.has-room .home-manifesto .text-link {
+html.has-room .button--ghost,
+html.has-room .home-manifesto .text-link {
     animation: none;
   }
 }
@@ -5523,8 +5207,7 @@ html.has-room .page-intro {
   text-shadow: 0 0.05em 0.8em rgba(0, 0, 0, 0.95);
 }
 
-html.has-room .detail-meta dt,
-html.has-room .archive-provenance dt {
+html.has-room .detail-meta dt {
   color: color-mix(in srgb, var(--laser-cyan) 60%, #fff);
 }
 
@@ -5565,7 +5248,6 @@ html.has-room .archive-detail-layout > aside::after {
   opacity: 0;
   pointer-events: none;
 }
-
 
 html.has-room .page-shell .empty-state {
   color: #fff3fa;
@@ -5610,7 +5292,6 @@ html.has-room .page-shell > .eyebrow + .detail-grid::before {
   content: none;
 }
 
-
 /* Cards: prints and posters hung in the room, their edges in its colour and
    their glow on the beat (a layer of its own, in place of the older hover
    bloom, every state named so that bloom's animation never lands on it) */
@@ -5633,7 +5314,6 @@ html.has-room .archive-card > a:is(*, :hover, :focus-visible, .is-mobile-neon-ac
   transform: none;
   animation: none;
 }
-
 
 html.has-room .event-card:hover,
 html.has-room .event-card:focus-within,
@@ -6197,10 +5877,6 @@ html.room-live:not([data-room="home"]) :is(.event-card, .archive-card > a):is(*,
   opacity: 0;
 }
 
-html.room-live:not([data-room="home"]) :is(.page-shell .section--rule, .page-shell > .detail-grid, .archive-detail-layout)::before {
-  animation: none;
-  opacity: 0.45;
-}
 
 /* Glass, the buttons' way ------------------------------------------------------
    Panels, cards, photographs, the phone dock and the next-event bar share the
@@ -6549,14 +6225,12 @@ html.haze-full :is(.room-host, .room-stage, .home-hero__stage) {
   }
 }
 
-/* Paragraphs: Fraunces, the headings' family, set as a reading serif (low
-   softness, no wonky letters, a slightly lighter weight than the headings),
-   a little larger and with more air between lines, so reading on the dark
-   smoke feels like a printed page. Labels, buttons and subheads keep their
-   own faces. */
+/* Paragraphs: the body face, Instrument Sans, a little larger and with more
+   air between lines, so reading on the dark smoke stays easy. Fraunces is
+   kept for titles alone. */
 :root {
-  --font-text: var(--font-display);
-  --text-axes: "SOFT" 30, "WONK" 0, "opsz" 14;
+  --font-text: var(--font-body);
+  --text-axes: normal;
 }
 
 /* Reading text: plain paragraphs (classed paragraphs are labels, kickers,
@@ -6574,7 +6248,7 @@ html :is(p:not([class]), .page-intro, .prose li, dd, .home-event__summary, .arch
 }
 
 :where(p:not([class]), .page-intro, .prose li, dd, .home-event__summary, .archive-card__summary, .route-hero__body) {
-  font-weight: 360;
+  font-weight: 400;
 }
 
 html.has-room :is(p:not([class]), .page-intro, .prose li, dd, .home-event__summary, .archive-card__summary, .route-hero__body:not(.home-hero__mantra)) {
@@ -6594,14 +6268,6 @@ html.has-room :is(p:not([class]), .page-intro, .prose li, dd, .home-event__summa
 .event-grid > .countdown {
   grid-column: 1 / -1;
   max-width: 40rem;
-}
-
-.countdown__label {
-  margin: 0;
-  color: #bfeaff;
-  font: 500 0.72rem/1 var(--font-mono);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
 }
 
 .countdown__heading {
@@ -6675,52 +6341,10 @@ html.has-room .header-cta.is-active {
 
 /* The home page's highlight: one night shown off in five of its photographs (the first one large), beside the
    night's facts. Its section borrows the next event's layout and panel (app/page.tsx). */
-.home-highlight__mosaic {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-template-rows: repeat(3, clamp(7rem, 12vw, 11rem));
-  gap: clamp(0.5rem, 1vw, 0.8rem);
-  text-decoration: none;
-}
 
-.home-highlight__mosaic figure {
-  margin: 0;
-  overflow: hidden;
-  border: 1px solid rgba(242, 239, 233, 0.14);
-  border-radius: 0.75rem;
-  background: var(--panel);
-}
-
-.home-highlight__mosaic figure:first-child {
-  grid-column: span 2;
-  grid-row: span 2;
-}
-
-.home-highlight__mosaic figure:nth-child(4) {
-  grid-column: span 2;
-}
-
-.home-highlight__mosaic img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  filter: saturate(0.85) contrast(1.04);
-  transition:
-    filter 500ms ease,
-    transform 700ms var(--motion-ease);
-}
-
-.home-highlight__mosaic:hover img,
-.home-highlight__mosaic:focus-visible img {
-  filter: saturate(1) contrast(1.04);
-  transform: scale(1.03);
-}
-
-/* The reel: a long strip of photographs from every other night, drifting slowly from one end to the other and back.
-   It keeps moving under the pointer (a tenth faster on computers); the photograph or flyer under the pointer lights
-   with a pink neon edge. With reduced motion it stays still and scrolls sideways by hand. The room above and below
-   the rows (padding, given back by the margin) leaves space for that glow. */
+/* The reel: one row of chosen photographs from the other nights, all cut to the same landscape shape so the row
+   keeps an even rhythm, drifting slowly from one end to the other and back. It stops while the pointer is over it.
+   With reduced motion it stays still and scrolls sideways by hand. */
 .home-reel {
   margin: -1.25rem calc(var(--content-pad) * -1);
   padding-block: 1.25rem;
@@ -6734,75 +6358,20 @@ html.has-room .header-cta.is-active {
   gap: clamp(0.6rem, 1vw, 0.9rem);
   width: max-content;
   padding-inline: var(--content-pad);
-  animation: home-reel 70s ease-in-out infinite alternate;
+  animation: home-reel 110s ease-in-out infinite alternate;
 }
 
-@media (width > 760px) {
-  .home-reel__track {
-    animation-duration: 63.6s;
-  }
+.home-reel:hover .home-reel__track {
+  animation-play-state: paused;
 }
 
 .home-reel img {
   display: block;
   width: auto;
   height: clamp(11rem, 20vw, 17rem);
-  border: 1px solid rgba(242, 239, 233, 0.14);
-  border-radius: 0.75rem;
-  filter: saturate(0.85) contrast(1.04);
-}
-
-/* the flyers' row: as long as the photographs' row (it adds nothing to the width they share) and moving the other way
-   at the same speed, so the two rows pass each other */
-.home-reel__rows {
-  display: grid;
-  gap: clamp(0.6rem, 1vw, 0.9rem);
-  width: max-content;
-}
-
-.home-reel__track--flyers {
-  width: 0;
-  min-width: 100%;
-  overflow-x: clip;
-  overflow-y: visible;
-  animation-direction: alternate-reverse;
-}
-
-/* each flyer is a link to its night */
-.home-reel__track--flyers a {
-  display: block;
-  flex: none;
-  border-radius: 0.75rem;
-}
-
-.home-reel__track--flyers a:focus-visible {
-  outline: none;
-}
-
-/* the photograph or flyer under the pointer (or a flyer reached with the Tab key) lights pink */
-html.has-room .home-reel .home-reel__track img {
-  transition: filter 500ms ease, border-color 260ms ease, box-shadow 260ms ease;
-}
-
-@media (hover: hover) {
-  html.has-room .home-reel img:hover {
-    border-color: rgba(255, 150, 215, 0.95);
-    box-shadow:
-      0 0 0 1px rgba(255, 150, 215, 0.9),
-      0 0 0.15rem 1px rgba(255, 255, 255, 0.55),
-      0 0 0.7rem rgba(235, 115, 193, 0.85),
-      0 0 1.6rem rgba(197, 72, 240, 0.45);
-  }
-}
-
-html.has-room .home-reel__track--flyers a:focus-visible img {
-  border-color: rgba(255, 150, 215, 0.95);
-  filter: saturate(1) contrast(1.04) brightness(1);
-  box-shadow:
-    0 0 0 1px rgba(255, 150, 215, 0.9),
-    0 0 0.15rem 1px rgba(255, 255, 255, 0.55),
-    0 0 0.7rem rgba(235, 115, 193, 0.85),
-    0 0 1.6rem rgba(197, 72, 240, 0.45);
+  aspect-ratio: 3 / 2;
+  border-radius: var(--tile-radius);
+  object-fit: cover;
 }
 
 @keyframes home-reel {
@@ -6822,12 +6391,8 @@ html.has-room .home-reel__track--flyers a:focus-visible img {
 }
 
 @media (width <= 760px) {
-  .home-highlight__mosaic {
-    grid-template-rows: repeat(3, 6.5rem);
-  }
-
   .home-reel img {
-    height: 10rem;
+    height: 11rem;
   }
 }
 
@@ -6874,50 +6439,30 @@ html.has-room :is(p:not([class]), .page-intro, .prose li, dd, .home-event__summa
   color: rgba(244, 236, 242, 0.8);
 }
 
-.home-highlight .home-event__content h2 {
-  text-wrap: balance;
-}
-
-@media (width <= 760px) {
-  .home-highlight .home-event__content h2 {
-    font-size: clamp(2.3rem, 10.5vw, 3.6rem);
-  }
-}
-
 /* Grit ------------------------------------------------------------------------
-   Film grain: a fine grain over the whole site, shifting a few times a second
-   like film or a photocopied flyer (still with reduced motion). Drawn once as a
-   small tile and only moved, so it costs almost nothing. */
+   Film grain: a fine, still grain over the whole site, like a photocopied flyer.
+   It does not shift: a grain that crawls a few times a second kept the whole
+   page busy. Drawn once as a small tile. */
 body::after {
   position: fixed;
   inset: -50%;
   z-index: 300;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   content: "";
-  opacity: 0.16;
+  opacity: 0.09;
   mix-blend-mode: overlay;
   pointer-events: none;
-  animation: film-grain 0.7s steps(1) infinite;
 }
 
-@keyframes film-grain {
-  0% { transform: translate(0, 0); }
-  17% { transform: translate(-7%, 4%); }
-  33% { transform: translate(5%, -9%); }
-  50% { transform: translate(-11%, -3%); }
-  67% { transform: translate(9%, 7%); }
-  83% { transform: translate(-4%, 11%); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  body::after {
-    animation: none;
-  }
-}
-
-/* Concrete panels: the laser room's own concrete pressed faintly into the glass
-   of the panels and the cards. The top menu stays clean smoked glass: with the
-   concrete in it, the bar changed texture as the page scrolled under it. */
+/* Stone ------------------------------------------------------------------------------------------------------------
+   Panels and cards are glass with stone behind it; the footer is a slab of concrete. (public/media/stone/: the slate
+   and the concrete, each evened out so the photo's own light falloff is gone and the site's light is the only one.)
+   The slate is a grey relief laid into each panel's own glass in soft light: it adds grain and relief, never a tint
+   or a darker panel, because the panel isolates it from the room behind. It answers the light around it: the
+   panels' pink sheen falls from their top left and the room's cyan rises at their lower right, so the stone thins
+   to nothing under those two lights and shows fully across the shaded middle and lower edge, and it stops a little
+   short of the rim, so the glass edge stays a clean line. The top menu, the phone dock and the next-event bar stay
+   plain smoked glass (with stone in it, the bar changed texture as the page scrolled under it). */
 html.has-room
   :is(
     .home-event__content,
@@ -6925,24 +6470,74 @@ html.has-room
     .home-event .empty-state,
     .page-shell .prose,
     .page-shell .empty-state,
+    .contact-way,
     .past-events__list,
     .detail-grid > aside,
     .archive-detail-hero .detail-meta,
     .archive-detail-layout > aside
   ) {
-  background:
-    url("/media/laser-room/floor-albedo-phone.webp") center / 420px padding-box,
-    var(--glass-sheen-pink) padding-box,
-    var(--glass-sheen-cyan) padding-box,
-    var(--glass-base) padding-box,
-    var(--glass-rim) border-box;
-  background-blend-mode: soft-light, normal, normal, normal, normal;
+  position: relative;
+  isolation: isolate;
 }
 
+html.has-room
+  :is(
+    .home-event__content,
+    .home-manifesto__copy,
+    .home-event .empty-state,
+    .page-shell .prose,
+    .page-shell .empty-state,
+    .contact-way,
+    .past-events__list,
+    .detail-grid > aside,
+    .archive-detail-hero .detail-meta,
+    .archive-detail-layout > aside
+  )::before {
+  position: absolute;
+  inset: 1px;
+  z-index: -1;
+  border-radius: inherit;
+  background: url("/media/stone/stone-slate-1000.webp") center / cover;
+  content: "";
+  mix-blend-mode: soft-light;
+  opacity: 0.55;
+  pointer-events: none;
+  -webkit-mask-image:
+    radial-gradient(70% 60% at 0% 0%, transparent, #000 85%),
+    radial-gradient(60% 55% at 100% 100%, transparent 10%, #000 90%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    radial-gradient(70% 60% at 0% 0%, transparent, #000 85%),
+    radial-gradient(60% 55% at 100% 100%, transparent 10%, #000 90%);
+  mask-composite: intersect;
+}
+
+/* cards: the same slate behind their words (their photographs cover the rest) */
 html.has-room :is(.event-card, .archive-card > a) {
-  background-image: url("/media/laser-room/floor-albedo-phone.webp");
-  background-size: 420px;
+  background-color: #0c0710;
+  background-image: url("/media/stone/stone-slate-1000.webp");
+  background-position: center;
+  background-size: cover;
   background-blend-mode: soft-light;
+}
+
+@media (width <= 760px) {
+  html.has-room
+    :is(
+      .home-event__content,
+      .home-manifesto__copy,
+      .home-event .empty-state,
+      .page-shell .prose,
+      .page-shell .empty-state,
+      .contact-way,
+      .past-events__list,
+      .detail-grid > aside,
+      .archive-detail-hero .detail-meta,
+      .archive-detail-layout > aside
+    )::before,
+  html.has-room :is(.event-card, .archive-card > a) {
+    background-image: url("/media/stone/stone-slate-700.webp");
+  }
 }
 
 /* The announcement with its teaser photo (home page): the section takes the whole screen once you pass the hero, so
@@ -7026,17 +6621,36 @@ html.has-room .home-event .countdown-feature .countdown,
   }
 }
 
-/* The footer is a solid block of the room's worn concrete across the full width, not see-through: the page ends on
-   a floor slab. A faint lit edge along its top and a shadow above it set it off from the room. */
+/* The footer is a slab of worn concrete across the full width (public/media/stone/stone-concrete-*): the page ends on
+   it, cut clean along its top edge, and it darkens a touch toward the foot of the page. A shadow above the cut sets
+   it off from the room. */
 html.has-room .site-footer {
-  padding-top: clamp(2.6rem, 6vw, 4rem);
+  position: relative;
+  isolation: isolate;
+  padding-top: clamp(2.8rem, 6vw, 4.2rem);
+  background: none;
+  box-shadow: 0 -2rem 4rem -1rem rgba(0, 0, 0, 0.5);
+}
+
+html.has-room .site-footer::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
   background:
-    linear-gradient(180deg, rgba(14, 10, 16, 0.5), rgba(5, 4, 7, 0.78)),
-    url("/media/laser-room/floor-albedo.webp") center top / 1100px,
-    #141216;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 236, 248, 0.08),
-    0 -2.5rem 5rem -1rem rgba(0, 0, 0, 0.55);
+    linear-gradient(180deg, rgba(12, 9, 14, 0.15), rgba(4, 3, 6, 0.55)),
+    url("/media/stone/stone-concrete-1800.webp") center top / cover,
+    #111013;
+  content: "";
+  pointer-events: none;
+}
+
+@media (width <= 760px) {
+  html.has-room .site-footer::before {
+    background:
+      linear-gradient(180deg, rgba(12, 9, 14, 0.15), rgba(4, 3, 6, 0.55)),
+      url("/media/stone/stone-concrete-1200.webp") center top / cover,
+      #111013;
+  }
 }
 
 html.has-room .footer-brand {
@@ -7050,8 +6664,8 @@ html.has-room .countdown-feature__photo img {
 
 /* The footer's name in neon, set into the concrete at its top left: the single-line wordmark's tubes light up with
    their flicker as the footer comes into view (and stutter when the mouse passes), sit in a shadowed channel cut
-   into the slab, and throw a pink wash onto the concrete round them. Now and then the whole sign buzzes, dips and
-   comes back, like a tube on an old transformer. */
+   into the slab, and throw a pink wash onto the concrete round them. Once lit it stays steady (it no longer buzzes
+   every few seconds: at the foot of every page that was one more thing moving). */
 html.has-room .footer-brand {
   display: flex;
   justify-content: flex-start;
@@ -7095,43 +6709,8 @@ html.has-room .site-footer .footer-brand .neon-lockup--footer {
   opacity: 0.45;
 }
 
-.site-footer .neon-lockup--footer :is(.neon-wordmark__layer--ambient, .neon-wordmark__layer--bloom, .neon-wordmark__layer--core) {
-  animation: footer-neon-buzz 7.3s linear 3s infinite;
-}
-
-@keyframes footer-neon-buzz {
-  0%,
-  88%,
-  100% {
-    opacity: var(--buzz-rest, 1);
-  }
-  89% {
-    opacity: calc(var(--buzz-rest, 1) * 0.45);
-  }
-  90% {
-    opacity: var(--buzz-rest, 1);
-  }
-  92.5% {
-    opacity: calc(var(--buzz-rest, 1) * 0.3);
-  }
-  94% {
-    opacity: calc(var(--buzz-rest, 1) * 0.9);
-  }
-  95.5% {
-    opacity: calc(var(--buzz-rest, 1) * 0.6);
-  }
-  97% {
-    opacity: var(--buzz-rest, 1);
-  }
-}
-
-.site-footer .neon-lockup--footer .neon-wordmark__layer--ambient {
-  --buzz-rest: 0.45;
-}
-
 /* the glow stays mostly inside the channel, so its dark walls still read round the lit tubes */
 .site-footer .neon-lockup--footer .neon-wordmark__layer--bloom {
-  --buzz-rest: 0.34;
   opacity: 0.34;
 }
 
@@ -7270,10 +6849,6 @@ html body .home-manifesto h2 {
   font-size: clamp(2.2rem, 6.6vw, 5.8rem);
 }
 
-html body .home-highlight .home-event__content h2 {
-  font-size: clamp(2.4rem, 4.1vw, 3.6rem);
-}
-
 html body .split-section h2 {
   max-width: 13.5ch;
   font-size: clamp(1.8rem, 3.8vw, 3.4rem);
@@ -7368,14 +6943,6 @@ html body .home-manifesto__copy {
   flex-direction: column;
   align-items: flex-start;
   gap: 0.75rem;
-}
-
-.contact-way__label {
-  margin: 0;
-  color: #8fe3ff;
-  font: 500 0.74rem/1 var(--font-mono);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
 }
 
 .contact-way__address {
@@ -7679,8 +7246,7 @@ html body .home-manifesto__copy {
     color: #8fe3ff;
   }
 
-  .archive-card__index,
-  .archive-card__count {
+  .archive-card__index {
     display: none;
   }
 
@@ -7697,4 +7263,603 @@ html body .home-manifesto__copy {
     gap: 0.3rem;
     padding: 0.75rem 0;
   }
+}
+
+/* One card language ----------------------------------------------------------------------------------------------
+   Every panel, card and picture on the site follows the same few rules, so a section never brings an effect of its
+   own:
+   - Two corner sizes. Panels, cards, the featured night's stage and pictures that stand as blocks of their own (the
+     countdown's photo, the next night's poster) take --card-radius; pictures set in a row or a grid (the reel, a
+     night's gallery, the set covers, the stage's small frames) take --tile-radius.
+   - One surface. Panels and cards are glass with stone in it ("Stone" above); pictures carry the glass's edge, pink up
+     and to the left, cyan down and to the right.
+   - One way of answering the pointer, and only where there is somewhere to go: a card or a linked picture lights its
+     edge, pink into cyan with a soft glow, and its photograph comes up from resting a little dim to full colour.
+     Nothing grows, lifts or zooms, and nothing lights by itself as a phone scrolls past. Pictures that are not links
+     sit at full colour and do not answer at all. */
+:root {
+  --card-radius: 1.4rem;
+  --tile-radius: 0.9rem;
+  --picture-rest: saturate(0.9) brightness(0.9);
+  --edge-rest:
+    -1px -1px 0 rgba(255, 168, 219, 0.45),
+    1px 1px 0 rgba(143, 227, 255, 0.38);
+  --edge-lit:
+    -1px -1px 0 rgba(255, 168, 219, 0.9),
+    1px 1px 0 rgba(143, 227, 255, 0.85),
+    -0.35rem -0.35rem 1.2rem -0.7rem rgba(255, 31, 143, 0.2),
+    0.35rem 0.35rem 1.2rem -0.7rem rgba(30, 200, 255, 0.15);
+  --card-drop: 0 2.5rem 5rem -1.8rem rgba(0, 0, 0, 0.85);
+}
+
+/* corners */
+html
+  :is(
+    .home-event__content,
+    .home-manifesto__copy,
+    .page-shell .prose,
+    .page-shell .empty-state,
+    .home-event .empty-state,
+    .contact-way,
+    .past-events__list,
+    .detail-grid > aside,
+    .archive-detail-hero .detail-meta,
+    .archive-detail-layout > aside,
+    .event-card,
+    .countdown-feature__photo,
+    .home-event__visual,
+    .home-feature__stage
+  ) {
+  border-radius: var(--card-radius);
+}
+
+html .archive-card a {
+  --archive-card-radius: var(--card-radius);
+}
+
+html :is(.home-reel img, .archive-gallery figure, .archive-films video, .set-player) {
+  border-radius: var(--tile-radius);
+}
+
+/* pictures: the glass's edge, no border of their own */
+html.has-room :is(.archive-gallery figure, .archive-films video, .countdown-feature__photo, .home-event__visual, .set-player, .home-feature__stage) {
+  border-color: transparent;
+  box-shadow: var(--edge-rest), var(--card-drop);
+}
+
+html.has-room .home-reel img {
+  border: 0;
+  box-shadow: var(--edge-rest);
+}
+
+/* cards: the same edge over the stone glass */
+html.has-room :is(.event-card, .archive-card > a),
+html.has-room.mobile-neon-enabled :is(.event-card.is-mobile-neon-active, .archive-card > a.is-mobile-neon-active, .home-event__visual.is-mobile-neon-active) {
+  border-color: rgba(255, 220, 240, 0.12);
+  box-shadow: var(--edge-rest), var(--card-drop);
+  transform: none;
+}
+
+/* no glow layers, ignitions or blooms of their own: the edge is the whole answer */
+html :is(.event-card, .archive-card > a, .home-event__visual):is(*, :hover, :focus-within, :focus-visible, .is-mobile-neon-active)::before {
+  animation: none;
+  opacity: 0;
+}
+
+html :is(.event-card, .archive-card > a, .home-event__visual):is(*, :hover, :focus-within, :focus-visible, .is-mobile-neon-active)::after {
+  animation: none;
+}
+
+/* photographs that lead somewhere rest a little dim; the rest sit at full colour */
+html.has-room :is(.archive-card img:not(.archive-card__flyer-fill), .event-card img, .home-event__visual img, .set-player__start img) {
+  filter: var(--picture-rest);
+  transform: none;
+  transition: filter 420ms ease;
+}
+
+html.has-room :is(.home-reel img, .archive-gallery img, .countdown-feature__photo img) {
+  filter: none;
+}
+
+/* the answer: under the pointer, or reached with the keyboard */
+@media (hover: hover) {
+  html.has-room :is(.event-card:hover, .archive-card > a:hover, .home-event__visual:hover, .set-player__start:hover) {
+    border-color: rgba(255, 217, 241, 0.55);
+    box-shadow: var(--edge-lit), var(--card-drop);
+    transform: none;
+  }
+
+  html.has-room :is(.archive-card > a:hover img:not(.archive-card__flyer-fill), .event-card:hover img, .home-event__visual:hover img, .set-player__start:hover img) {
+    filter: none;
+    transform: none;
+  }
+
+  html :is(.archive-card a:hover, .set-player__start:hover) :is(.archive-card__visual > picture img, .archive-card__feature-mosaic, img) {
+    transform: none;
+  }
+
+  html .archive-card a:hover .archive-card__visual--flyer .archive-card__flyer {
+    transform: translateX(-50%);
+  }
+}
+
+html.has-room :is(.event-card:focus-within, .archive-card > a:focus-visible, .home-event__visual:focus-visible, .set-player__start:focus-visible) {
+  border-color: rgba(255, 217, 241, 0.55);
+  box-shadow: var(--edge-lit), var(--card-drop);
+  transform: none;
+}
+
+html.has-room :is(.archive-card > a:focus-visible img:not(.archive-card__flyer-fill), .event-card:focus-within img, .home-event__visual:focus-visible img, .set-player__start:focus-visible img) {
+  filter: none;
+}
+
+html :is(.archive-card a:focus-visible, .set-player__start:focus-visible) :is(.archive-card__visual > picture img, .archive-card__feature-mosaic, img) {
+  transform: none;
+}
+
+html .archive-card a:focus-visible .archive-card__visual--flyer .archive-card__flyer {
+  transform: translateX(-50%);
+}
+
+/* the set's play button keeps its own small answer (it is the thing to press), without growing */
+.set-player__start:is(:hover, :focus-visible) .set-player__icon {
+  transform: none;
+}
+
+/* The featured night (app/page.tsx, public/home-page.js) -----------------------------------------------------------
+   One wide stage: the night's photograph fills it, its title, date, place, line and button sit low on the left over a
+   shade that keeps them readable, and five small frames along its foot bring each photograph forward with a slow
+   cross-fade. A photograph that comes forward settles in from a touch closer over nine seconds, like a camera coming
+   to rest (not with reduced motion). On a wide screen the frames sit inside the stage at its lower right; narrower,
+   they run in a row under it. */
+.home-feature {
+  position: relative;
+  padding: var(--space-7) var(--content-pad);
+}
+
+.home-feature__stage {
+  position: relative;
+  display: flex;
+  min-height: clamp(28rem, 66vh, 46rem);
+  overflow: hidden;
+  isolation: isolate;
+  background: #0b080d;
+  align-items: flex-end;
+}
+
+.home-feature__frame {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 900ms ease;
+}
+
+.home-feature__frame[data-shown] {
+  opacity: 1;
+  animation: feature-settle 9s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+@keyframes feature-settle {
+  from {
+    transform: scale(1.05);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+.home-feature__stage::after {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(90deg, rgba(6, 4, 8, 0.9) 0%, rgba(6, 4, 8, 0.62) 34%, rgba(6, 4, 8, 0.12) 66%, transparent),
+    linear-gradient(0deg, rgba(6, 4, 8, 0.72), transparent 48%);
+  content: "";
+  pointer-events: none;
+}
+
+.home-feature__copy {
+  display: grid;
+  max-width: 38rem;
+  padding: clamp(1.75rem, 4vw, 3.5rem);
+  gap: 1.1rem;
+  justify-items: start;
+  text-shadow: 0 1px 1.5rem rgba(0, 0, 0, 0.45);
+}
+
+html body .home-feature__copy h3 {
+  max-width: 100%;
+  margin: 0;
+  color: #fff6fb;
+  font-family: var(--font-display);
+  font-variation-settings: var(--display-axes);
+  font-weight: 700;
+  font-size: clamp(2.6rem, 4.6vw, 4.6rem);
+  letter-spacing: 0.012em;
+  line-height: 0.95;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+.home-feature__facts {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+  gap: 0.25rem 1.2rem;
+  color: #bfeaff;
+  font: 600 0.8rem/1.3 var(--font-body);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+html body .home-feature__summary {
+  max-width: 40ch;
+  margin: 0;
+  color: rgba(248, 240, 246, 0.88);
+}
+
+.home-feature__copy .button {
+  margin-top: 0.4rem;
+}
+
+.home-feature__frames {
+  display: flex;
+  margin-top: 0.8rem;
+  gap: 0.6rem;
+  justify-content: flex-end;
+}
+
+.home-feature__pick {
+  flex: none;
+  width: clamp(4.6rem, 6.4vw, 6.2rem);
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0.6rem;
+  background: #0b080d;
+  box-shadow: var(--edge-rest);
+  cursor: pointer;
+  opacity: 0.6;
+  aspect-ratio: 3 / 2;
+  transition:
+    opacity 300ms ease,
+    box-shadow 300ms ease;
+}
+
+.home-feature__pick img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.home-feature__pick[aria-pressed="true"] {
+  box-shadow: var(--edge-lit);
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .home-feature__pick:hover {
+    opacity: 1;
+  }
+}
+
+.home-feature__pick:focus-visible {
+  outline: 2px solid #ffd9f1;
+  outline-offset: 3px;
+  opacity: 1;
+}
+
+/* on a wide screen the frames sit inside the stage, at its lower right */
+@media (width > 1100px) {
+  .home-feature__frames {
+    position: absolute;
+    right: calc(var(--content-pad) + clamp(1.5rem, 3vw, 2.75rem));
+    bottom: calc(var(--space-7) + clamp(1.5rem, 3vw, 2.75rem));
+    z-index: 2;
+    margin: 0;
+  }
+}
+
+@media (width <= 760px) {
+  .home-feature__stage {
+    min-height: min(36rem, 128vw);
+  }
+
+  .home-feature__stage::after {
+    background: linear-gradient(0deg, rgba(6, 4, 8, 0.94) 20%, rgba(6, 4, 8, 0.6) 52%, rgba(6, 4, 8, 0.05) 78%);
+  }
+
+  .home-feature__copy {
+    padding: 1.5rem 1.35rem 1.6rem;
+    gap: 0.85rem;
+  }
+
+  html body .home-feature__copy h3 {
+    font-size: min(3rem, 10.5vw);
+  }
+
+  .home-feature__frames {
+    justify-content: space-between;
+  }
+
+  .home-feature__pick {
+    flex: 1 1 0;
+    width: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-feature__frame {
+    transition: none;
+  }
+
+  .home-feature__frame[data-shown] {
+    animation: none;
+  }
+}
+
+/* Titles, one scale ------------------------------------------------------------------------------------------------
+   All in capitals, in Fraunces, in four sizes: the page's own title (unchanged), the featured night's title (above),
+   a section's title, and a title inside a panel or card. The countdown's line is a panel title like any other. */
+.countdown .countdown__heading {
+  font-weight: 700;
+  letter-spacing: 0.012em;
+  text-transform: uppercase;
+}
+
+html body :is(.home-memory__heading h2, .home-manifesto h2, .split-section h2) {
+  font-size: clamp(2.2rem, 3.7vw, 3.6rem);
+  line-height: 0.98;
+}
+
+html body :is(.home-event__content h2, .countdown-feature .countdown__heading) {
+  font-size: clamp(2rem, 2.9vw, 2.8rem);
+  line-height: 1;
+}
+
+@media (width <= 760px) {
+  html body :is(.home-memory__heading h2, .home-manifesto__layout.home-manifesto__layout h2, .split-section.split-section h2) {
+    max-width: 100%;
+    font-size: min(2.4rem, 9.4vw);
+  }
+
+  html body :is(.home-event__content.home-event__content h2, .countdown.countdown .countdown__heading) {
+    font-size: min(2.4rem, 12.5cqi);
+  }
+}
+
+/* Archive cards that show a flyer: between phone and computer widths the card's words used to run over the flyer.
+   On every screen the flyer now has the top of the card to itself, at one height so the flyers of two cards side
+   by side line up, and the words sit under it, as on phones. */
+@media (width > 760px) {
+  html body .archive-card a:has(.archive-card__visual--flyer) {
+    display: flex;
+    min-height: 0;
+    height: 100%;
+    flex-direction: column;
+  }
+
+  html body .archive-card a:has(.archive-card__visual--flyer) .archive-card__visual {
+    position: relative;
+    inset: auto;
+    flex: none;
+    height: clamp(15rem, 24vw, 21rem);
+    border-radius: var(--archive-card-radius) var(--archive-card-radius) 0 0;
+    clip-path: inset(0 round var(--archive-card-radius) var(--archive-card-radius) 0 0);
+  }
+
+  html body .archive-card a:has(.archive-card__visual--flyer) .archive-card__flyer {
+    top: 8%;
+    height: 84%;
+  }
+
+  html body .archive-card a:has(.archive-card__visual--flyer) .archive-card__overlay {
+    position: relative;
+    inset: auto;
+    padding-top: clamp(1.1rem, 2vw, 1.6rem);
+    background: none;
+  }
+}
+
+/* Lines --------------------------------------------------------------------------------------------------------------
+   One kind of line only, and only between sections: a thin beam seen edge on, pink into white into cyan, with a
+   point of light running slowly along it ("Between sections" below). Lists and facts are kept apart by space alone:
+   no hairlines between rows, and no words beside the line. */
+html :is(.home-event, .home-memory, .home-manifesto, .home-feature, .about-teaser, .section--rule, .detail-grid, .archive-detail-layout, .site-footer, .footer-bottom) {
+  border-top: 0;
+}
+
+
+html :is(.home-event__facts div, .home-manifesto__copy, .past-events__list a, .contact-enquiries li, .countdown__clock) {
+  border-top: 0;
+}
+
+html :is(.past-events__list, .contact-enquiries li:last-child) {
+  border-bottom: 0;
+}
+
+.countdown__clock {
+  padding-top: 0;
+}
+
+.past-events__list a {
+  border-radius: 0.6rem;
+}
+
+@media (hover: hover) {
+  html.has-room .past-events__list a:hover {
+    background: rgba(255, 236, 248, 0.045);
+  }
+}
+
+/* a night's sources and photo credit (the night's own page) */
+.archive-provenance {
+  display: grid;
+  margin: 0;
+  padding: var(--space-4) 0;
+  gap: var(--space-4);
+}
+
+.archive-provenance dt {
+  color: color-mix(in srgb, var(--laser-cyan, #38ddeb) 60%, #fff);
+  font: 600 0.7rem/1.2 var(--font-body);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.archive-provenance dd {
+  display: grid;
+  margin: 0.35rem 0 0;
+  gap: 0.5rem;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.archive-provenance a {
+  width: fit-content;
+  color: white;
+  overflow-wrap: anywhere;
+  text-decoration-color: rgba(237, 106, 255, 0.55);
+  text-underline-offset: 0.25em;
+}
+
+@media (width <= 760px) {
+  .archive-provenance a {
+    display: flex;
+    width: 100%;
+    min-height: 2.75rem;
+    align-items: center;
+  }
+}
+
+/* the countdown beside its photo: its line and its clock sit together in the middle of the panel */
+@media (width > 760px) {
+  html body .home-event .countdown-feature .countdown {
+    justify-content: center;
+    gap: clamp(1.75rem, 3.5vw, 2.75rem);
+  }
+
+  html body .countdown-feature .countdown__clock {
+    margin-top: 0;
+  }
+}
+
+/* a flyer on its archive card stays centred in every state (the rules above that stop pictures moving would
+   otherwise take its centring away too) */
+html.has-room body .archive-card.archive-card a .archive-card__visual--flyer.archive-card__visual--flyer img.archive-card__flyer,
+html body .archive-card.archive-card a .archive-card__visual--flyer.archive-card__visual--flyer img.archive-card__flyer {
+  transform: translateX(-50%);
+}
+
+/* the footer's links follow its name with space alone (no lit line above them) */
+html body .site-footer .footer-bottom {
+  border-top: 0;
+  box-shadow: none;
+}
+
+/* a long handle or address in a night's side panel breaks rather than running past the panel's edge */
+.archive-detail-layout > aside :is(dd, a) {
+  overflow-wrap: anywhere;
+}
+
+/* Between sections: the beam. Home sections after the countdown, and the reading pages' ruled sections, carry it at
+   their top edge across the content's width. The point of light takes eleven seconds to cross and back; with reduced
+   motion the line stays and the light does not move. */
+html.has-room :is(.home-feature, .home-memory, .home-manifesto) {
+  position: relative;
+}
+
+html.has-room :is(.home-feature, .home-memory, .home-manifesto)::before,
+html.has-room :is(.page-shell .section--rule, .page-shell > .detail-grid, .archive-detail-layout)::before {
+  position: absolute;
+  top: -1px;
+  right: var(--content-pad);
+  left: var(--content-pad);
+  display: block;
+  height: 3px;
+  background:
+    radial-gradient(closest-side, #fff, rgba(255, 196, 232, 0.55) 45%, transparent) no-repeat,
+    linear-gradient(90deg, transparent, var(--laser-pink, #ff3fa4) 14%, var(--tube-core, #ffe6f4) 50%, var(--laser-cyan, #38ddeb) 86%, transparent) no-repeat;
+  background-position: -12rem 50%, 50% 50%;
+  background-size: 12rem 100%, 100% 1px;
+  box-shadow: none;
+  content: "";
+  filter: drop-shadow(0 0 4px rgba(235, 115, 193, 0.5));
+  opacity: 0.7;
+  pointer-events: none;
+  transform: none;
+  animation: section-beam-run 11s ease-in-out infinite alternate;
+}
+
+html.has-room :is(.page-shell .section--rule, .page-shell > .detail-grid, .archive-detail-layout)::before {
+  right: 0;
+  left: 0;
+}
+
+@keyframes section-beam-run {
+  from {
+    background-position: -12rem 50%, 50% 50%;
+  }
+  to {
+    background-position: calc(100% + 12rem) 50%, 50% 50%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.has-room :is(.home-feature, .home-memory, .home-manifesto, .page-shell .section--rule, .page-shell > .detail-grid, .archive-detail-layout)::before {
+    background-position: 50% 50%, 50% 50%;
+    animation: none;
+  }
+}
+
+/* A little less room between sections (and inside the reading pages' ruled sections) than the site first had. */
+:root {
+  --space-7: clamp(3.6rem, 6.4vw, 6.4rem);
+}
+
+/* The section title above the featured night, set like the other sections' titles */
+.home-feature__heading {
+  margin: 0 0 clamp(1.5rem, 3vw, 2.25rem);
+}
+
+html body .home-feature__heading h2 {
+  max-width: none;
+}
+
+/* The cursor: a small pink ball with a soft glow (mouse and trackpad only; components/neon-cursor.tsx and
+   prepareNeonCursor in public/static-pages.js). It lights as it arrives and grows a little over things that can be
+   pressed; it does not flicker. */
+.neon-cursor {
+  --neon-cursor-size: 0.62rem;
+}
+
+.neon-cursor.is-hovering {
+  --neon-cursor-scale: 1.45;
+}
+
+.neon-cursor__layer--ambient {
+  opacity: 0.14;
+  filter: blur(1.2rem);
+}
+
+.neon-cursor__layer--bloom {
+  opacity: 0.32;
+  filter: blur(0.3rem) drop-shadow(0 0 0.45rem rgba(235, 115, 193, 0.6));
+}
+
+.neon-cursor__layer--core {
+  filter: drop-shadow(0 0 0.3rem rgba(235, 115, 193, 0.55));
+}
+
+.neon-cursor.is-igniting .neon-cursor__layer,
+.neon-cursor.is-striking .neon-cursor__layer--core,
+.neon-cursor.is-striking .neon-cursor__layer--face {
+  animation: none;
 }

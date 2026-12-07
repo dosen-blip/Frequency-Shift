@@ -23,7 +23,12 @@ the unused dated poster concepts.
 `fonts/` holds the site's self-hosted typefaces, each with its SIL Open Font License text:
 
 - `fraunces-latin-full.woff2` — Fraunces variable (weight, optical size, SOFT, WONK) for headlines.
-- `instrument-sans-latin-wght.woff2` — Instrument Sans variable weight for body copy and controls.
-- `dm-mono-latin-400.woff2`, `dm-mono-latin-500.woff2` — DM Mono for dates and labels.
+- `instrument-sans-latin-wght.woff2` — Instrument Sans variable weight for everything that is not a title: reading text, subheads, controls, dates and labels.
+
+Two typefaces only; do not add a third.
+
+## Stone
+
+`stone/` holds the stone the glass panels, cards and footer are made of, from licensed Adobe Stock originals (kept outside the repository): `stone-slate-1000.webp` and `stone-slate-700.webp` (slate, evened out and centred on mid grey, for soft-light relief in panels and cards; the smaller on phones) and `stone-concrete-1800.webp` and `stone-concrete-1200.webp` (scratched concrete, evened out, for the footer slab). Each has had the photograph's own light falloff removed, so the site's light is the only light on it.
 
 All files are the Latin subset from Fontsource. Keep the matching `OFL-*.txt` file next to any font you add, and do not load fonts from third-party services at runtime.
