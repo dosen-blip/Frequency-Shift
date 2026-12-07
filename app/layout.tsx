@@ -71,6 +71,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <script src="/glass-light.js" defer />
         {/* below the hero: pink smoke and a few beams that strike on as each section arrives */}
         <script src="/after-hero-haze.js" defer />
+        {/* stone with depth, lit: the slate behind the glass under the cursor, and the footer's concrete (snow in winter) */}
+        <script src="/stone-light.js" defer />
         {/* the countdown to the next announcement, when there is one (components/announcement-countdown.tsx) */}
         <script src="/announcement-countdown.js" defer />
         {/* the home page's featured night: its small frames bring each photograph forward */}

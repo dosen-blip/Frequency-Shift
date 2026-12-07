@@ -6458,11 +6458,12 @@ body::after {
    Panels and cards are glass with stone behind it; the footer is a slab of concrete. (public/media/stone/: the slate
    and the concrete, each evened out so the photo's own light falloff is gone and the site's light is the only one.)
    The slate is a grey relief laid into each panel's own glass in soft light: it adds grain and relief, never a tint
-   or a darker panel, because the panel isolates it from the room behind. It answers the light around it: the
-   panels' pink sheen falls from their top left and the room's cyan rises at their lower right, so the stone thins
-   to nothing under those two lights and shows fully across the shaded middle and lower edge, and it stops a little
-   short of the rim, so the glass edge stays a clean line. The top menu, the phone dock and the next-event bar stay
-   plain smoked glass (with stone in it, the bar changed texture as the page scrolled under it). */
+   or a darker panel, because the panel isolates it from the room behind. It answers the light around it as stone
+   does: soft light shows its relief most where the glass over it is lit, so it stands out under the panels' pink
+   sheen at their top left and the room's cyan at their lower right, and sinks back across the shaded middle. It
+   stops a little short of the rim, so the glass edge stays a clean line. The cursor's light reaches it too, through
+   the glass (public/stone-light.js; "the cursor's light on that slate" below). The top menu, the phone dock and the
+   next-event bar stay plain smoked glass (with stone in it, the bar changed texture as the page scrolled under it). */
 html.has-room
   :is(
     .home-event__content,
@@ -6500,16 +6501,34 @@ html.has-room
   background: url("/media/stone/stone-slate-1000.webp") center / cover;
   content: "";
   mix-blend-mode: soft-light;
-  opacity: 0.55;
+  opacity: 0.6;
   pointer-events: none;
   -webkit-mask-image:
-    radial-gradient(70% 60% at 0% 0%, transparent, #000 85%),
-    radial-gradient(60% 55% at 100% 100%, transparent 10%, #000 90%);
+    linear-gradient(90deg, transparent, #000 0.7rem, #000 calc(100% - 0.7rem), transparent),
+    linear-gradient(180deg, transparent, #000 0.7rem, #000 calc(100% - 0.7rem), transparent);
   -webkit-mask-composite: source-in;
   mask-image:
-    radial-gradient(70% 60% at 0% 0%, transparent, #000 85%),
-    radial-gradient(60% 55% at 100% 100%, transparent 10%, #000 90%);
+    linear-gradient(90deg, transparent, #000 0.7rem, #000 calc(100% - 0.7rem), transparent),
+    linear-gradient(180deg, transparent, #000 0.7rem, #000 calc(100% - 0.7rem), transparent);
   mask-composite: intersect;
+}
+
+/* the cursor's light on that slate, through the glass (public/stone-light.js): one picture, moved into the pane the
+   pointer is over, behind the pane's words and photographs */
+html.has-room :is(.event-card, .archive-card > a) {
+  isolation: isolate;
+}
+
+.stone-torch {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  mix-blend-mode: screen;
+  pointer-events: none;
 }
 
 /* cards: the same slate behind their words (their photographs cover the rest) */
@@ -6655,6 +6674,44 @@ html.has-room .site-footer::before {
 
 html.has-room .footer-brand {
   margin-bottom: clamp(1.5rem, 4vw, 2.5rem);
+}
+
+/* The slab lit (public/stone-light.js): the concrete drawn with its depth and lit by the neon, the room, the haze's
+   lamps and the cursor, with the snow on its top in winter. Its picture reaches above the footer (--stone-band) for
+   the snow bank, the falling snow and the haze over the edge; the photograph stays underneath until it has drawn,
+   and wherever it can't. */
+html.has-room .site-footer::before {
+  transition: opacity 700ms ease;
+}
+
+html.has-room .site-footer > .stone-gl {
+  position: absolute;
+  top: calc(-1 * var(--stone-band, 0px));
+  left: 0;
+  z-index: -1;
+  display: block;
+  width: 100%;
+  height: calc(100% + var(--stone-band, 0px));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 700ms ease;
+}
+
+html.has-room .site-footer.is-stone-lit > .stone-gl {
+  opacity: 1;
+}
+
+html.has-room .site-footer.is-stone-lit::before {
+  opacity: 0;
+}
+
+/* the page being left keeps the photograph while it slides away (a copy of a drawn picture comes out blank) */
+.page-held .site-footer::before {
+  opacity: 1 !important;
+}
+
+.page-held .site-footer > .stone-gl {
+  display: none;
 }
 
 /* the teaser rests a little dim like the site's other photographs */
