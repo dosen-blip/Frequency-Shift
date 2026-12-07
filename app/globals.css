@@ -6718,9 +6718,12 @@ html.has-room .header-cta.is-active {
 }
 
 /* The reel: a long strip of photographs from every other night, drifting slowly from one end to the other and back.
-   It stops while the pointer is on it; with reduced motion it stays still and scrolls sideways by hand. */
+   It keeps moving under the pointer (a tenth faster on computers); the photograph or flyer under the pointer lights
+   with a pink neon edge. With reduced motion it stays still and scrolls sideways by hand. The room above and below
+   the rows (padding, given back by the margin) leaves space for that glow. */
 .home-reel {
-  margin-inline: calc(var(--content-pad) * -1);
+  margin: -1.25rem calc(var(--content-pad) * -1);
+  padding-block: 1.25rem;
   overflow: hidden;
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent);
   mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent);
@@ -6734,8 +6737,10 @@ html.has-room .header-cta.is-active {
   animation: home-reel 70s ease-in-out infinite alternate;
 }
 
-.home-reel:hover .home-reel__track {
-  animation-play-state: paused;
+@media (width > 760px) {
+  .home-reel__track {
+    animation-duration: 63.6s;
+  }
 }
 
 .home-reel img {
@@ -6758,7 +6763,8 @@ html.has-room .header-cta.is-active {
 .home-reel__track--flyers {
   width: 0;
   min-width: 100%;
-  overflow: clip;
+  overflow-x: clip;
+  overflow-y: visible;
   animation-direction: alternate-reverse;
 }
 
@@ -6770,8 +6776,33 @@ html.has-room .header-cta.is-active {
 }
 
 .home-reel__track--flyers a:focus-visible {
-  outline: 2px solid var(--cyan);
-  outline-offset: 3px;
+  outline: none;
+}
+
+/* the photograph or flyer under the pointer (or a flyer reached with the Tab key) lights pink */
+html.has-room .home-reel .home-reel__track img {
+  transition: filter 500ms ease, border-color 260ms ease, box-shadow 260ms ease;
+}
+
+@media (hover: hover) {
+  html.has-room .home-reel img:hover {
+    border-color: rgba(255, 150, 215, 0.95);
+    box-shadow:
+      0 0 0 1px rgba(255, 150, 215, 0.9),
+      0 0 0.15rem 1px rgba(255, 255, 255, 0.55),
+      0 0 0.7rem rgba(235, 115, 193, 0.85),
+      0 0 1.6rem rgba(197, 72, 240, 0.45);
+  }
+}
+
+html.has-room .home-reel__track--flyers a:focus-visible img {
+  border-color: rgba(255, 150, 215, 0.95);
+  filter: saturate(1) contrast(1.04) brightness(1);
+  box-shadow:
+    0 0 0 1px rgba(255, 150, 215, 0.9),
+    0 0 0.15rem 1px rgba(255, 255, 255, 0.55),
+    0 0 0.7rem rgba(235, 115, 193, 0.85),
+    0 0 1.6rem rgba(197, 72, 240, 0.45);
 }
 
 @keyframes home-reel {
