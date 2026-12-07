@@ -165,8 +165,9 @@ test("keeps the public boot path lightweight", async () => {
   const runtime = await readFile(output("static-pages.js"), "utf8");
 
   // (raised from 14,500 for the home page's highlight and photo reel: nineteen photographs, lazily loaded; then to
-  // 20,000 for the past nights' flyers under the reel and the announcement's teaser photo, each sent once)
-  assert.ok(Buffer.byteLength(homepage) < 20_000, "homepage HTML budget");
+  // 20,000 for the past nights' flyers under the reel and the announcement's teaser photo, each sent once; then to
+  // 21,000 when each flyer became a link to its night)
+  assert.ok(Buffer.byteLength(homepage) < 21_000, "homepage HTML budget");
   assert.ok(Buffer.byteLength(runtime) < 15_000, "static runtime budget");
   assert.match(runtime, /prepareNeonCursor/);
   assert.doesNotMatch(homepage, /assets\/(?:framework|index)-[^"']+\.js/);

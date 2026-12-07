@@ -1,6 +1,6 @@
 // Two things for the home page.
 //
-// The flyers row: the page carries each past night's flyer once; here they repeat, as copies hidden from screen
+// The flyers row: the page carries each past night's flyer once (each a link to its night); here they repeat, as copies hidden from screen
 // readers, until the row is as long as the photographs' row above it, so the two rows pass each other end to end.
 //
 // The landing: a scroll that stops between the hero and the section after it (the announcement, or the
@@ -73,9 +73,12 @@
     var gap = parseFloat(getComputedStyle(row).columnGap) || 0;
     var have = originals.length * (each + gap);
     for (var i = 0; have < need + innerWidth && i < 200; i++) {
-      var copy = originals[i % originals.length].cloneNode(false);
-      copy.alt = "";
+      // each flyer is a link to its night: the copies open it too, but are left out for screen readers and the Tab key
+      var copy = originals[i % originals.length].cloneNode(true);
       copy.setAttribute("aria-hidden", "true");
+      copy.setAttribute("tabindex", "-1");
+      var picture = copy.querySelector("img") || copy;
+      picture.alt = "";
       row.appendChild(copy);
       have += each + gap;
     }
