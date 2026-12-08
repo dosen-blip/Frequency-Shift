@@ -21,12 +21,13 @@ export function NeonCursor() {
     cursor.innerHTML = CURSOR_MARKUP;
     document.body.appendChild(cursor);
     let hovered: Element | null = null;
-    let strikeTimer = 0;
+    let shown = false;
 
     const hide = () => {
       root.classList.remove("has-neon-cursor");
       cursor.classList.remove("is-visible", "is-hovering", "is-pressed");
       hovered = null;
+      shown = false;
     };
 
     const handlePointerMove = (event: PointerEvent) => {
@@ -35,19 +36,17 @@ export function NeonCursor() {
         return;
       }
       cursor.style.transform = `translate3d(${event.clientX}px, ${event.clientY}px, 0)`;
-      root.classList.add("has-neon-cursor");
-      cursor.classList.add("is-visible", "is-igniting");
+      if (!shown) {
+        shown = true;
+        root.classList.add("has-neon-cursor");
+        cursor.classList.add("is-visible", "is-igniting");
+      }
 
+      // (it grows a little over things that can be pressed; it no longer strikes, so nothing is restarted here)
       const target = event.target instanceof Element ? event.target.closest(INTERACTIVE_TARGETS) : null;
       if (target === hovered) return;
       hovered = target;
       cursor.classList.toggle("is-hovering", Boolean(target));
-      if (!target) return;
-      window.clearTimeout(strikeTimer);
-      cursor.classList.remove("is-striking");
-      void cursor.offsetWidth;
-      cursor.classList.add("is-striking");
-      strikeTimer = window.setTimeout(() => cursor.classList.remove("is-striking"), 820);
     };
 
     const handlePointerDown = (event: PointerEvent) => {
@@ -67,7 +66,6 @@ export function NeonCursor() {
       window.removeEventListener("pointerup", handlePointerUp);
       root.removeEventListener("pointerleave", hide);
       window.removeEventListener("blur", hide);
-      window.clearTimeout(strikeTimer);
       root.classList.remove("has-neon-cursor");
       cursor.remove();
     };

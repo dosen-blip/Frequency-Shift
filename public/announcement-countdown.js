@@ -16,13 +16,30 @@
   // dropping the layers other scripts added (the smoke). So each countdown waits until React has taken it over;
   // the static site has no React, and starts at once.
   var isStatic = !!document.querySelector("[data-static-pages-runtime]");
+  var claimed = typeof WeakSet === "function" ? new WeakSet() : null;
   function owned(el) {
-    if (isStatic) return true;
-    for (var key in el) if (key.indexOf("__reactFiber$") === 0) return true;
+    if (isStatic || (claimed && claimed.has(el))) return true;
+    for (var key in el) {
+      if (key.indexOf("__reactFiber$") === 0) {
+        if (claimed) claimed.add(el);
+        return true;
+      }
+    }
     return false;
   }
 
+  // A number is changed in place, in the text it already has: putting new text in its place would be a change to the
+  // page's structure, which the scripts that watch for new content (a page arriving) would each look into, every second.
+  function write(b, v) {
+    var t = b.firstChild;
+    if (t && t.nodeType === 3 && !t.nextSibling) {
+      if (t.nodeValue !== v) t.nodeValue = v;
+    } else if (b.textContent !== v) b.textContent = v;
+  }
+
   function tick() {
+    // (nothing to show while the tab is in the background; it is set right the moment the tab comes back)
+    if (document.hidden) return;
     var now = Date.now();
     document.querySelectorAll("[data-countdown]").forEach(function (el) {
       if (!owned(el)) return;
@@ -40,12 +57,12 @@
         seconds: left % 60,
       };
       el.querySelectorAll("[data-unit]").forEach(function (b) {
-        var v = pad(parts[b.getAttribute("data-unit")]);
-        if (b.textContent !== v) b.textContent = v;
+        write(b, pad(parts[b.getAttribute("data-unit")]));
       });
     });
   }
 
   tick();
   setInterval(tick, 1000);
+  document.addEventListener("visibilitychange", tick);
 })();

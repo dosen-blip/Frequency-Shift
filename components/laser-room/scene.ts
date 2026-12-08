@@ -1,9 +1,9 @@
 import * as THREE from "three";
-import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import type { Pass } from "three/addons/postprocessing/Pass.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
-import { AtmospherePass, Flare, LaserPass, Power } from "./fx";
+import { AtmospherePass, DualBloomPass, Flare, LaserPass, LEAN_LIFT, Power, isLean, leanOut, leanTarget, postPrecision, shaderTrials } from "./fx";
 import { PAN_PROFILE } from "./pan";
 import { buildNoise3D } from "./noise3d";
 import { yieldToPage } from "./worker";
@@ -22,7 +22,8 @@ import {
   WALL_FRAG,
 } from "./shaders";
 import { BPM, CYAN as LASER_CYAN, MAGENTA as LASER_MAGENTA, MAX_BEAMS, MAX_SHEETS, PAGE_BEAMS, RUNNING_ORDER, pageSheets, playPage, playShow, type Beam, type LookName, type PageRig, type PageRigName, type Rig, type Sheet, type Vec3 } from "./show";
-import { defaultLayout, loadSign, type Sign, type SignLayout } from "./sign";
+import { defaultLayout, loadSign, signStats, type Sign, type SignLayout } from "./sign";
+import { tried } from "./try";
 
 // The laser room: the Frequency Shift sign hangs on the back wall of a dark, hazy room and lights it. A laser rig
 // above and beside it plays a show through the haze. The structure follows the OFF GRID hero
@@ -32,6 +33,31 @@ import { defaultLayout, loadSign, type Sign, type SignLayout } from "./sign";
 // With `launch`, the scene opens as a full-screen power-on: the camera starts close and a little off to one side,
 // so the letters' depth shows while the sign strikes and catches, then pulls back to the hero's resting view as the
 // page around it arrives (onLaunchEnd).
+//
+// Trials of cheaper ways to draw the same room, each off unless the address asks for it (?try=name,name or
+// ?try=all; see try.ts), so each can be judged against the room as it is:
+//  - room-bloom: the glow from a chain of small copies of the frame (a dual filter, fx.ts DualBloomPass) instead of
+//    three's UnrealBloomPass, tuned to the same size and strength. A third of the reads, no clears.
+//  - room-rt: the targets that keep no alpha (the frame's own included) as three floats in 32 bits instead of four
+//    in 64, and a depth buffer only on the one the scene is drawn into (a fourth target, so the others never need
+//    one). The GPU rounds those floats down, so the frame comes out a few percent darker (see fx.ts leanTarget).
+//  - room-rt-side: the same smaller floats only for the targets on the side (the bloom's, the rays' and their
+//    source), each stored once or twice: the frame itself keeps its half floats.
+//  - room-depth: the three frame targets share one depth buffer instead of having one each (only the one the scene
+//    is drawn into uses it, and it starts each frame cleared).
+//  - room-pixels: a large screen's room drawn at up to 4.5 million pixels instead of 9.5 million (a 2560 by 1440
+//    window at 2x was drawn at 1.6x; it would be 1.1x).
+//  - room-fence: the frames timed at the start of a visit (and when frames come late) drawn back to back and timed
+//    on the GPU (a timer query, or fences looked at between tasks), without the page waiting on a pixel read back.
+//  - room-exact: shortcuts in the shaders that leave every pixel as it was (lights with no power skipped, the fog's
+//    billows not looked up above its top, a beam's head only looked for far out where its star can show, ...).
+//  - room-reflect-cut: the floor's reflections of the beams, and their spots, not looked for where under half a
+//    percent of them would show. Close, not exact.
+//  - room-smoke-shadow: the smoke's shade from itself from four look-ups instead of twelve. Close, not exact.
+//  - room-grade: the last pass turns a frame (when the room is drawn less often than the screen) with five or seven
+//    look-ups instead of fifteen. Close, not exact.
+//  - room-mediump: the colour-only passes (the smoke and rays over the scene, the shutter, the new bloom) in medium
+//    precision, which phones' GPUs run faster. Their screen positions stay in high precision.
 
 /**
  * Intro timeline, seconds: a moment of black, a short run of failed strikes, then the sign catches and the lasers
@@ -326,8 +352,8 @@ export type BayInit = {
  * never through the turning of a finished frame (which knows only flat things: the wall, the floor, the neon's face).
  */
 export type FixtureRoom = {
-  /** three.js itself, so a fixture's module needn't bundle its own */
-  three: typeof THREE;
+  /** the parts of three.js a fixture uses, so its module needn't bundle its own (see FIXTURE_THREE) */
+  three: FixtureThree;
   renderer: THREE.WebGLRenderer;
   scene: THREE.Scene;
   /** the beams, as the laser pass has them (see writeBeams): `max` of them at most */
@@ -337,6 +363,42 @@ export type FixtureRoom = {
    * (compiling its programs, its first draw) waits, so the timing is of the room alone */
   starting: () => boolean;
 };
+/**
+ * The parts of three.js handed to a fixture (disco-ball.ts names them as `T.…`), listed by name. Handing over the
+ * whole library as one object kept every part of it in laser-room.js, used or not; named, the build leaves the rest
+ * out. A fixture that needs another part adds it here (its type then has it too).
+ */
+const FIXTURE_THREE = {
+  AdditiveBlending: THREE.AdditiveBlending,
+  BoxGeometry: THREE.BoxGeometry,
+  Color: THREE.Color,
+  CylinderGeometry: THREE.CylinderGeometry,
+  DataTexture: THREE.DataTexture,
+  Euler: THREE.Euler,
+  FloatType: THREE.FloatType,
+  InstancedBufferAttribute: THREE.InstancedBufferAttribute,
+  InstancedBufferGeometry: THREE.InstancedBufferGeometry,
+  InstancedMesh: THREE.InstancedMesh,
+  Matrix3: THREE.Matrix3,
+  Matrix4: THREE.Matrix4,
+  Mesh: THREE.Mesh,
+  NearestFilter: THREE.NearestFilter,
+  NoBlending: THREE.NoBlending,
+  PerspectiveCamera: THREE.PerspectiveCamera,
+  PlaneGeometry: THREE.PlaneGeometry,
+  Quaternion: THREE.Quaternion,
+  RGBAFormat: THREE.RGBAFormat,
+  SRGBColorSpace: THREE.SRGBColorSpace,
+  Scene: THREE.Scene,
+  ShaderMaterial: THREE.ShaderMaterial,
+  SphereGeometry: THREE.SphereGeometry,
+  UnsignedByteType: THREE.UnsignedByteType,
+  Vector2: THREE.Vector2,
+  Vector3: THREE.Vector3,
+  Vector4: THREE.Vector4,
+  WebGLRenderTarget: THREE.WebGLRenderTarget,
+};
+export type FixtureThree = typeof FIXTURE_THREE;
 /** where the bay hangs it: the page's box for it (CSS pixels in the room's canvas, as at the top of the page), the
  * screen in pixels and in world units at the wall (z = 0), the bay's middle along the wall, and its floor */
 export type FixturePlace = { box: Box | null; w: number; h: number; halfW: number; halfH: number; camZ: number; x: number; floorY: number };
@@ -357,6 +419,8 @@ export async function createLaserRoom(container: HTMLElement, opts: LaserRoomOpt
   const { quality = "full", still = false, signal, onStart = () => {}, onFail = () => {}, onLaunchEnd = () => {} } = opts;
   const launch = !!opts.launch && !still;
   const tier = QUALITY[quality];
+  // the most pixels the room is drawn at (on trial, room-pixels: fewer on a large screen)
+  const maxPixels = quality === "full" && tried("room-pixels") ? 4.5e6 : tier.pixels;
   const aborted = () => !!signal?.aborted;
   const layers: Record<Layer, boolean> = Object.fromEntries(LAYERS.map((l) => [l, opts.layers?.[l] ?? true])) as Record<Layer, boolean>;
   let locked = opts.lock;
@@ -372,13 +436,16 @@ export async function createLaserRoom(container: HTMLElement, opts: LaserRoomOpt
   };
   // the signs, by name: a page's sign is kept a while after the camera has left it, so going back costs nothing
   const bays: Bay[] = [];
-  type Held = { sign: Promise<Sign>; used: number };
+  type Held = { sign: Promise<Sign>; used: number; layout: () => SignLayout };
   const signs = new Map<string, Held>();
   let signsUsed = 0;
+  // (the GPU's largest texture, once there is a renderer to ask: a sign is never built larger, see sign.ts)
+  let maxTexture = Infinity;
+  const signOpts = () => ({ grid: tier.grid, hazeCount: tier.haze, phone: quality === "phone", maxSize: maxTexture });
   function signFor(key: string, layout: () => SignLayout): Promise<Sign> {
     let held = signs.get(key);
     if (!held) {
-      held = { sign: loadSign(layout(), { grid: tier.grid, hazeCount: tier.haze }), used: 0 };
+      held = { sign: loadSign(layout(), signOpts()), used: 0, layout };
       signs.set(key, held);
       // a sign that failed to build is not kept
       held.sign.catch(() => signs.delete(key));
@@ -418,6 +485,7 @@ export async function createLaserRoom(container: HTMLElement, opts: LaserRoomOpt
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = 1;
   renderer.setClearColor(0x000000, 1);
+  maxTexture = renderer.capabilities.maxTextureSize;
   const baseDpr = Math.min(devicePixelRatio, tier.dpr);
 
   const scene = new THREE.Scene();
@@ -443,6 +511,8 @@ export async function createLaserRoom(container: HTMLElement, opts: LaserRoomOpt
     uAmb: { value: new THREE.Color(0.045, 0.04, 0.065) },
     uHalo: { value: 0.95 },
     uPx: { value: 1 },
+    // how many of uVpl have any power, all of them first (read only on trial: room-exact)
+    uVplN: { value: nvpl },
   };
   // the lit beams, packed for the shaders (see writeBeams)
   const beamU = {
@@ -454,7 +524,7 @@ export async function createLaserRoom(container: HTMLElement, opts: LaserRoomOpt
     uBeamD: { value: Array.from({ length: tier.beams }, () => new THREE.Vector4()) },
     uBeamC: { value: Array.from({ length: tier.beams }, () => new THREE.Vector4()) },
   };
-  const defines = { NVPL: nvpl };
+  const defines = { NVPL: nvpl, ...shaderTrials() };
 
   // ------------------------------------------------------------------ wall
   const wallU = {
@@ -466,7 +536,7 @@ export async function createLaserRoom(container: HTMLElement, opts: LaserRoomOpt
   };
   const wall = new THREE.Mesh(
     new THREE.PlaneGeometry(70, 44),
-    new THREE.ShaderMaterial({ uniforms: wallU, defines, vertexShader: SURFACE_VERT, fragmentShader: WALL_FRAG }),
+    new THREE.ShaderMaterial({ uniforms: wallU, defines: { ...defines, ...leanOut(isLean(renderer)) }, vertexShader: SURFACE_VERT, fragmentShader: WALL_FRAG }),
   );
   scene.add(wall);
 
@@ -487,12 +557,12 @@ export async function createLaserRoom(container: HTMLElement, opts: LaserRoomOpt
   };
   const floor = new THREE.Mesh(
     floorGeo,
-    new THREE.ShaderMaterial({ uniforms: floorU, defines: { ...defines, MAXCARDS: MAX_CARDS }, vertexShader: SURFACE_VERT, fragmentShader: FLOOR_FRAG }),
+    new THREE.ShaderMaterial({ uniforms: floorU, defines: { ...defines, MAXCARDS: MAX_CARDS, ...leanOut(isLean(renderer)) }, vertexShader: SURFACE_VERT, fragmentShader: FLOOR_FRAG }),
   );
   scene.add(floor);
 
   // what a bay's fixture is handed (see Fixture)
-  const fixtureRoom: FixtureRoom = { three: THREE, renderer, scene, beams: { ...beamU, max: tier.beams }, phone: quality === "phone", starting: () => timing || draws < 12 };
+  const fixtureRoom: FixtureRoom = { three: FIXTURE_THREE, renderer, scene, beams: { ...beamU, max: tier.beams }, phone: quality === "phone", starting: () => timing || draws < 12 };
 
   // ------------------------------------------------------------------ the bays
   // The site is one long room. Each page hangs its neon in a bay of the wall of its own, one screen wide, side by
@@ -504,6 +574,7 @@ export async function createLaserRoom(container: HTMLElement, opts: LaserRoomOpt
   const occScene = new THREE.Scene();
   type SignLightU = {
     uVpl: { value: THREE.Vector4[] };
+    uVplN: { value: number };
     uLight: { value: number };
     uLightCol: { value: THREE.Color };
     uGlowTex: { value: THREE.Texture };
@@ -566,6 +637,8 @@ export async function createLaserRoom(container: HTMLElement, opts: LaserRoomOpt
     const lightColor = look.light ? new THREE.Color(...look.light) : LIGHT_COLOR.clone();
     const own: SignLightU = {
       uVpl: { value: Array.from({ length: nvpl }, () => new THREE.Vector4()) },
+      // (the sign's lights with any power come first: see sign.ts)
+      uVplN: { value: sign.lights.filter((l) => l.w > 0).length },
       uLight: { value: 0 },
       uLightCol: { value: lightColor.clone().multiplyScalar(LIGHT_POWER) },
       uGlowTex: { value: sign.glow },
@@ -587,7 +660,7 @@ export async function createLaserRoom(container: HTMLElement, opts: LaserRoomOpt
       uFlash: { value: 0 },
       uSwell: { value: 0 },
       uPass: { value: 0 },
-      uCoreLod: { value: 3.2 },
+      uCoreLod: { value: 3.2 + sign.lodShift },
       uIcon: { value: new THREE.Vector3(sign.icon.x, sign.icon.y, sign.icon.r) },
       uBoxAspect: { value: sign.aspect },
       uWave: { value: WAVE },
@@ -597,7 +670,9 @@ export async function createLaserRoom(container: HTMLElement, opts: LaserRoomOpt
       uTubeColB: { value: tube[1] },
       uCoreColB: { value: core[1] },
     };
-    const signMat = new THREE.ShaderMaterial({ uniforms: signU, defines, vertexShader: SIGN_VERT, fragmentShader: SIGN_FRAG, transparent: true });
+    // (a one-channel shape, sign-r8, is read from its red)
+    const signDefines = sign.texture.format === THREE.RedFormat ? { ...defines, MARK_R: 1 } : defines;
+    const signMat = new THREE.ShaderMaterial({ uniforms: signU, defines: signDefines, vertexShader: SIGN_VERT, fragmentShader: SIGN_FRAG, transparent: true });
     const mesh = new THREE.Mesh(sign.geometry, signMat);
     mesh.renderOrder = 2;
     scene.add(mesh);
@@ -628,7 +703,8 @@ export async function createLaserRoom(container: HTMLElement, opts: LaserRoomOpt
     // the same letters, emission only, for the god-ray source
     const occMat = signMat.clone();
     occMat.uniforms = { ...signU, uPass: { value: 1 } };
-    const occ = new THREE.Mesh(sign.geometry, occMat);
+    if (isLean(renderer, true)) occMat.defines = { ...occMat.defines, ...leanOut(true) };
+    const occ = new THREE.Mesh(sign.face ?? sign.geometry, occMat);
     occScene.add(occ);
 
     let power = new Power(INTRO.strike, INTRO.ignite, look.restless);
@@ -718,17 +794,28 @@ export async function createLaserRoom(container: HTMLElement, opts: LaserRoomOpt
   // ------------------------------------------------------------------ post
   // no multisampling: on Apple GPUs a multisampled half-float target turns the bloom into a white flood (seen
   // 2026-11-23), and at the screen's own resolution the letters' outlines are clean without it
-  // The passes are driven here (see drawWorld), not by the composer, which only keeps the list. Three frame-sized
-  // targets: two the passes go back and forth between, and the last finished frame, which is what the screen is
-  // shown (see present) while the next one is being drawn.
-  const frameTarget = () => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: tier.samples });
-  const composer = new EffectComposer(renderer, frameTarget());
-  let bufA = frameTarget();
-  let bufB = frameTarget();
-  let bufP = frameTarget();
+  // The passes are driven here (see drawWorld), in order; `framePasses` is their list, for sizing them. (It was an
+  // EffectComposer, which kept the list and two targets of its own it never drew into.) Three frame-sized targets:
+  // two the passes go back and forth between, and the last finished frame, which is what the screen is shown (see
+  // present) while the next one is being drawn.
+  // (on trial, room-depth: the three share one depth buffer, as only one of them is drawn into with depth at a time)
+  const leanRT = tried("room-rt");
+  const sharedDepth = tried("room-depth") && !leanRT ? new THREE.DepthTexture(1, 1) : null;
+  const frameTarget = () => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: tier.samples, ...(sharedDepth ? { depthTexture: sharedDepth } : {}) });
+  const framePasses: Pass[] = [];
+  // On trial (room-rt): a fourth target, the only one with a depth buffer, which the scene is always drawn into; the
+  // three that take turns (and the last finished frame among them) then need none, and keep no alpha either
+  const bufS = leanRT ? leanTarget(frameTarget(), renderer) : null;
+  const flatTarget = () => leanTarget(new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: tier.samples, depthBuffer: false }), renderer);
+  let bufA = leanRT ? flatTarget() : frameTarget();
+  let bufB = leanRT ? flatTarget() : frameTarget();
+  let bufP = leanRT ? flatTarget() : frameTarget();
   const scenePass = new RenderPass(scene, camera);
-  composer.addPass(scenePass);
-  const atmos = new AtmospherePass({ taps: tier.taps, hazeCount: tier.haze, steps: tier.steps, noise, smokeShift: tier.smokeShift });
+  framePasses.push(scenePass);
+  const atmos = new AtmospherePass({ taps: tier.taps, hazeCount: tier.haze, steps: tier.steps, noise, smokeShift: tier.smokeShift, renderer });
+  // (the sign's light and the rays keep no alpha; the smoke's alpha is how much shows through it)
+  leanTarget(atmos.occ, renderer, true);
+  leanTarget(atmos.rays, renderer, true);
   atmos.uniforms.uFloorY = U.uFloorY;
   atmos.uniforms.uEye = U.uEye;
   atmos.uniforms.uTime = U.uTime;
@@ -743,8 +830,8 @@ export async function createLaserRoom(container: HTMLElement, opts: LaserRoomOpt
     const top = Math.max(l.r, l.g, l.b, 1e-4);
     c.setRGB(Math.max(0.3, l.r / top), Math.max(0.3, l.g / top), Math.max(0.3, l.b / top));
   };
-  composer.addPass(atmos);
-  const lasers = new LaserPass({ maxBeams: tier.beams, maxSheets: MAX_SHEETS, maxCards: MAX_CARDS, noise, surface: floorS });
+  framePasses.push(atmos);
+  const lasers = new LaserPass({ maxBeams: tier.beams, maxSheets: MAX_SHEETS, maxCards: MAX_CARDS, noise, surface: floorS, renderer });
   // the fog bank is one volume: the smoke draws its body, the lasers light it (the same uniforms), and the floor's
   // reflections lie under it (the smoke's transmittance)
   lasers.uniforms.uFog = atmos.uniforms.uFog;
@@ -768,16 +855,27 @@ export async function createLaserRoom(container: HTMLElement, opts: LaserRoomOpt
   lasers.uniforms.uBeamC = beamU.uBeamC;
   lasers.uniforms.uRipple = { value: 0 };
   lasers.uniforms.uPhase = { value: 0 };
-  composer.addPass(lasers);
+  framePasses.push(lasers);
   // a low threshold: saturated pink and cyan carry little luminance, and that's what the bloom keys on
   // a wide, soft bloom: the glow spreads well out round the tubes (neon) without smearing their edges (the
   // wide levels carry most of it, the tight ones little)
-  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.42, 0.82, 0.36);
-  composer.addPass(bloom);
+  // (on trial, room-bloom: the same glow from a dual filter, see fx.ts)
+  const bloom = tried("room-bloom") ? new DualBloomPass({ threshold: 0.36, renderer }) : new UnrealBloomPass(new THREE.Vector2(1, 1), 0.42, 0.82, 0.36);
+  if (bloom instanceof UnrealBloomPass && isLean(renderer)) {
+    // (its own targets keep their half floats: it stores the glow eleven times over, each rounding it down. Added over
+    // a frame that rounds down, the frame's part of the sum is lifted, see fx.ts LEAN_LIFT)
+    bloom.blendMaterial.blending = THREE.CustomBlending;
+    bloom.blendMaterial.blendSrc = THREE.OneFactor;
+    bloom.blendMaterial.blendDst = THREE.ConstantColorFactor;
+    bloom.blendMaterial.blendColor.setRGB(...LEAN_LIFT);
+  }
+  const bloomMaterials = () => (bloom instanceof DualBloomPass ? bloom.materials() : [bloom.materialHighPassFilter, ...bloom.separableBlurMaterials, bloom.compositeMaterial, bloom.blendMaterial]);
+  framePasses.push(bloom);
   // the camera's shutter while it travels from one bay to the next (off the rest of the time)
-  const motion = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uDir: { value: new THREE.Vector2() } }, vertexShader: FS_VERT, fragmentShader: MOTION_FRAG });
+  const shutter = { uniforms: { tDiffuse: { value: null }, uDir: { value: new THREE.Vector2() } }, vertexShader: FS_VERT, fragmentShader: MOTION_FRAG };
+  const motion = new ShaderPass(tried("room-mediump") || isLean(renderer) ? postPrecision(new THREE.ShaderMaterial({ ...shutter, defines: leanOut(isLean(renderer)) })) : shutter);
   motion.enabled = false;
-  composer.addPass(motion);
+  framePasses.push(motion);
   const grade = new ShaderPass({
     uniforms: {
       tDiffuse: { value: null },
@@ -802,6 +900,7 @@ export async function createLaserRoom(container: HTMLElement, opts: LaserRoomOpt
     },
     vertexShader: FS_VERT,
     fragmentShader: GRADE_FRAG,
+    defines: shaderTrials(),
   });
   // the last pass is drawn on every frame of the screen (see present), straight to it, with the screen's own clock
   // for its grain
@@ -860,14 +959,15 @@ export async function createLaserRoom(container: HTMLElement, opts: LaserRoomOpt
   }
 
   function applyResolution(w: number, h: number) {
-    dpr = Math.min(baseDpr, Math.sqrt(tier.pixels / (w * h))) * resolution * moveScale * handicap;
+    dpr = Math.min(baseDpr, Math.sqrt(maxPixels / (w * h))) * resolution * moveScale * handicap;
     renderer.setPixelRatio(dpr);
     renderer.setSize(w, h, false);
-    // the frame's own size, as the composer counted it, for every target and pass
+    // the frame's own size, for every target and pass
     const W = w * dpr;
     const H = h * dpr;
     for (const t of [bufA, bufB, bufP]) t.setSize(W, H);
-    for (const p of composer.passes) p.setSize(W, H);
+    bufS?.setSize(W, H);
+    for (const p of framePasses) p.setSize(W, H);
     grade.setSize(W, H);
     U.uPx.value = (h * dpr) / (2 * tanHalf);
     lasers.uniforms.uPixAngle.value = (2 * tanHalf) / (h * dpr);
@@ -1038,6 +1138,7 @@ export async function createLaserRoom(container: HTMLElement, opts: LaserRoomOpt
       U.uLight.value = a.light;
       U.uLightCol.value.copy(a.own.uLightCol.value);
       a.own.uVpl.value.forEach((v, i) => U.uVpl.value[i].copy(v));
+      U.uVplN.value = a.own.uVplN.value;
       a.haze.forEach((v, i) => haze[i].copy(v));
       U.uHalo.value = 0.95;
       floorU.uMirror.value = 1;
@@ -1061,6 +1162,10 @@ export async function createLaserRoom(container: HTMLElement, opts: LaserRoomOpt
       const hsum = hz.reduce((acc, v) => acc + v.w, 0) || 1;
       for (const v of hz) if (m < haze.length) haze[m++].set(v.x, v.y, v.z, (v.w / hsum) * bay.light * Math.min(1, bay.view.logoW / 6));
     }
+    // (each sign's brightest half, some of which may have no power: up to the last that has)
+    let powered = n;
+    while (powered > 0 && U.uVpl.value[powered - 1].w <= 0) powered--;
+    U.uVplN.value = powered;
     while (n < nvpl) U.uVpl.value[n++].set(0, 0, 0, 0);
     while (m < haze.length) haze[m++].set(0, 0, 0, 0);
     U.uHalo.value = 0.95 * near.light * dip;
@@ -1137,6 +1242,17 @@ export async function createLaserRoom(container: HTMLElement, opts: LaserRoomOpt
   // distance; within a few widths of its head, or ninety for a head pointing at the eye). The beam is walked in
   // short pieces; each piece with that reach round it is a ball, and the ball's outline on the screen marks the
   // tiles. Generous on purpose: a tile marked for nothing costs a little, a tile missed would lose light.
+  // (?try=ball-reach: a dim beam is looked for less far. Its glow falls under the level the six widths are judged by
+  // sooner, at six less the log of its power (a beam at a tenth of full power: three and three quarters), so it is
+  // marked to there, never under two: the same light is lost as at a full beam's six. Mostly the mirror ball's faint
+  // split rays; the show's own beams are near full power and keep nearly all of their reach.)
+  const dimReach = tried("ball-reach");
+  // (?try=ball-near: a piece of a beam whose ball reaches nearer the eye than the laser pass looks marks only the
+  // tiles its far side can reach, not the whole screen. The part of it the pass can see lies in a box, as wide as the
+  // ball across and from that nearest depth to the ball's far side, and the box's outline on the screen is no smaller
+  // than that part's: as safe as before, far fewer tiles. A beam that runs on past the eye (the show's, aimed out
+  // over the viewer, and the mirror ball's rays) has a piece like that, and it marked every tile of the screen.)
+  const nearBox = tried("ball-near");
   function binBeams(n: number) {
     binData.fill(0);
     const tex = binTex!;
@@ -1152,7 +1268,8 @@ export async function createLaserRoom(container: HTMLElement, opts: LaserRoomOpt
     const H = binPx[1];
     // the nearest a view ray in the laser pass starts looking (tMin .6, at the screen's corners), a little less
     const NEAR = 0.4;
-    const reach = (t: number) => Math.max(3 * Math.max(0.012, t * pixAngle * 0.85), 6 * (0.05 + 0.012 * t));
+    let widths = 6;
+    const reach = (t: number) => Math.max(3 * Math.max(0.012, t * pixAngle * 0.85), widths * (0.05 + 0.012 * t));
     let word = 0;
     let bit = 0;
     const mark = (cx: number, cy: number, cz: number, rho: number) => {
@@ -1164,15 +1281,25 @@ export async function createLaserRoom(container: HTMLElement, opts: LaserRoomOpt
       let x1 = binsX - 1;
       let y0 = 0;
       let y1 = binsY - 1;
-      if (d - rho > NEAR) {
-        // the ball's outline: the lines from the eye that touch it, each way
-        const den = d * d - rho * rho;
-        const kx = Math.sqrt(x * x + den);
-        const ky = Math.sqrt(y * y + den);
-        const ax0 = ((x * d - rho * kx) / den) * px;
-        const ax1 = ((x * d + rho * kx) / den) * px;
-        const ay0 = ((y * d - rho * ky) / den) * py;
-        const ay1 = ((y * d + rho * ky) / den) * py;
+      if (d - rho > NEAR || nearBox) {
+        let ax0: number, ax1: number, ay0: number, ay1: number;
+        if (d - rho > NEAR) {
+          // the ball's outline: the lines from the eye that touch it, each way
+          const den = d * d - rho * rho;
+          const kx = Math.sqrt(x * x + den);
+          const ky = Math.sqrt(y * y + den);
+          ax0 = ((x * d - rho * kx) / den) * px;
+          ax1 = ((x * d + rho * kx) / den) * px;
+          ay0 = ((y * d - rho * ky) / den) * py;
+          ay1 = ((y * d + rho * ky) / den) * py;
+        } else {
+          // (ball-near) the box's outline: each side seen from the nearest depth or the farthest, whichever is wider
+          const D = d + rho;
+          ax0 = ((x - rho) / (x > rho ? D : NEAR)) * px;
+          ax1 = ((x + rho) / (x < -rho ? D : NEAR)) * px;
+          ay0 = ((y - rho) / (y > rho ? D : NEAR)) * py;
+          ay1 = ((y + rho) / (y < -rho ? D : NEAR)) * py;
+        }
         if (ax1 < -1 || ax0 > 1 || ay1 < -1 || ay0 > 1) return;
         x0 = Math.max(0, Math.floor(((ax0 * 0.5 + 0.5) * fullW) / tile));
         x1 = Math.min(binsX - 1, Math.floor(((ax1 * 0.5 + 0.5) * fullW) / tile));
@@ -1190,6 +1317,7 @@ export async function createLaserRoom(container: HTMLElement, opts: LaserRoomOpt
       const O = beamU.uBeamO.value[i];
       const Dv = beamU.uBeamD.value[i];
       const L = Math.abs(Dv.w);
+      if (dimReach) widths = Math.max(2, Math.min(6, 6 + Math.log(O.w)));
       // the head
       const toHead = Math.hypot(O.x - E.x, O.y - E.y, O.z - E.z);
       mark(O.x, O.y, O.z, (stares[i] ? 90 : 6) * Math.max(0.035, toHead * pixAngle * 1.5));
@@ -1825,10 +1953,17 @@ export async function createLaserRoom(container: HTMLElement, opts: LaserRoomOpt
     }
     const rows = Math.floor(bufA.height);
     const band = n > 1 ? { y0: Math.floor((rows * k) / n), y1: Math.floor((rows * (k + 1)) / n), first: k === 0 } : null;
-    let read = bufA;
-    let write = bufB;
+    // (on trial, room-rt: the scene is drawn into bufS, the one target with depth, and the passes after it go back and
+    // forth between bufA and bufB, so the finished frame is never in bufS)
+    let read = bufS ?? bufA;
+    let write = bufS ? bufA : bufB;
+    const passed = () => {
+      if (bufS) [read, write] = [write, write === bufA ? bufB : bufA];
+      else [read, write] = [write, read];
+    };
+    const banded = bufS ? [bufS, bufA, bufB] : [bufA, bufB];
     if (band) {
-      for (const t of [bufA, bufB]) {
+      for (const t of banded) {
         t.scissor.set(0, band.y0, t.width, band.y1 - band.y0);
         t.scissorTest = true;
       }
@@ -1837,19 +1972,27 @@ export async function createLaserRoom(container: HTMLElement, opts: LaserRoomOpt
     scenePass.render(renderer, write, read, 0, false);
     if (atmos.enabled) {
       atmos.render(renderer, write, read);
-      [read, write] = [write, read];
+      passed();
     }
     if (lasers.enabled) {
       lasers.render(renderer, write, read);
-      [read, write] = [write, read];
+      passed();
     }
-    bufA.scissorTest = bufB.scissorTest = false;
+    for (const t of banded) t.scissorTest = false;
     atmos.band = null;
     if (k < n - 1) return;
     if (bloom.enabled) bloom.render(renderer, write, read, 0, false);
     if (motion.enabled) {
       motion.render(renderer, write, read, 0, false);
-      [read, write] = [write, read];
+      passed();
+    } else if (read === bufS) {
+      // (nothing drawn over the scene, the layers judged one at a time: the shutter, held still, copies it out of bufS)
+      const dir = motion.uniforms.uDir.value as THREE.Vector2;
+      const was = dir.clone();
+      dir.set(0, 0);
+      motion.render(renderer, write, read, 0, false);
+      dir.copy(was);
+      passed();
     }
     // the finished frame is the one shown from now on: its target and the last one shown change places
     if (read === bufA) [bufA, bufP] = [bufP, bufA];
@@ -2039,6 +2182,11 @@ export async function createLaserRoom(container: HTMLElement, opts: LaserRoomOpt
       else if (Math.abs(gap - lastGap) < 1.5) screenFrame = Math.max(gap, lastGap);
     }
     lastGap = gap;
+    // (on trial, room-fence: frames being timed are still out on the GPU; nothing new until they are in)
+    if (probing) {
+      last = lastView = now;
+      return;
+    }
     // (a travel between bays draws two bays: where that leaves a room kept at 30 the time for 60, it moves at 60)
     const aim = travel.from && quickMoves ? Math.max(rate, 60) : rate;
     const per = Math.max(1, Math.round(1000 / aim / screenFrame));
@@ -2227,21 +2375,92 @@ export async function createLaserRoom(container: HTMLElement, opts: LaserRoomOpt
     // the quickest of the later ones: the first carry the clock coming up
     return (timedCost = Math.min(...took.slice(took.length >> 1)));
   }
+
+  // On trial (room-fence): the same frames, drawn back to back as before, but timed without the page waiting for
+  // them, with fences (a mark in the GPU's work the page can ask about without waiting), looked at between the
+  // page's tasks (a message it sends itself, a fraction of a millisecond apart). The browser tells of fences passing
+  // in batches, several frames' at the same moment (measured), so frames can't be timed one by one: the first two
+  // (the GPU's clock coming up) are drawn and waited out, then the rest are drawn back to back and timed together,
+  // from being sent to their fence passing. The answer comes a few frames later, when it is handed to `done`;
+  // meanwhile the room draws nothing new (it is the GPU's own time being measured), but the page goes on. Should no
+  // answer come, it is timed as before.
+  const fenceTiming = tried("room-fence");
+  // (a timer query, EXT_disjoint_timer_query_webgl2, was tried first: on this Mac's Chrome it read two to four times
+  // what the same frames take read back, in steps of about 20 ms, and Safari has none)
+  type Probe = { fence: WebGLSync | null; begun: number; sent: number; most: number; warm: boolean; done: (ms: number) => void };
+  const PROBE_WARM = 2;
+  let probing: Probe | null = null;
+  let probeHow = "";
+  function probeFrames(most: number, done: (ms: number) => void) {
+    if (probing) return;
+    const p: Probe = { fence: null, begun: 0, sent: performance.now(), most, warm: true, done };
+    send(p, PROBE_WARM);
+    probing = p;
+    probeHow = "fences";
+    const channel = new MessageChannel();
+    const ask = () => channel.port2.postMessage(0);
+    channel.port1.onmessage = () => {
+      if (probing !== p) return channel.port1.close();
+      if (!answered(p)) ask();
+      else channel.port1.close();
+    };
+    ask();
+  }
+  /** `n` frames back to back, and a fence after them */
+  function send(p: Probe, n: number) {
+    for (let i = 0; i < n; i++) render();
+    if (p.fence) gl.deleteSync(p.fence);
+    p.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+  }
+  function dropProbe(p: Probe) {
+    if (p.fence) gl.deleteSync(p.fence);
+    p.fence = null;
+    if (probing === p) probing = null;
+  }
+  /** whether the frames timed are done with (the answer handed on) */
+  function answered(p: Probe): boolean {
+    const passed = !!p.fence && gl.getSyncParameter(p.fence, gl.SYNC_STATUS) === gl.SIGNALED;
+    if (passed && p.warm) {
+      // the warming frames are through: now the ones timed
+      p.warm = false;
+      p.begun = p.sent = performance.now();
+      send(p, p.most - PROBE_WARM);
+      return false;
+    }
+    if (!passed && p.fence && performance.now() - p.sent < 1000) return false;
+    dropProbe(p);
+    timedNow = true;
+    // (no answer: timed as before)
+    timedCost = passed ? (performance.now() - p.begun) / (p.most - PROBE_WARM) : timed(p.most, 200);
+    if (!passed) probeHow += " (no answer: read back)";
+    p.done(timedCost);
+    return true;
+  }
+
   let timing = false;
   function timeFrames() {
-    timing = false;
-    const ms = timed(7, 200);
-    if (pinned || gaveUp) return;
+    if (fenceTiming) probeFrames(7, startAt);
+    else startAt(timed(7, 200));
+  }
+  /** the stage a visit starts at when a frame of the room as it is now takes `ms`, and what a lit frame would cost */
+  function startStage(ms: number): [number, number] {
     // what the home page's room would cost here, the heaviest of them: a visit that begins on another page (its
     // room up already, and a calmer one, with half the beams) is paced for the page it may travel to
     const cost = ms * (beamCount > 0 ? (bays[0]?.calm ? CALM_TO_HOME : 1) : LIT);
-    litCost = cost;
     let s = cost > (1000 / 60) * ROOM_AT_60_UNTRIMMED ? 1 : 0;
     if (cost > (1000 / 60) * ROOM_AT_60) {
       // 30 a second, at the first stage that leaves room to spare (level 1's trim doesn't show: start there)
       s = FIRST_AT_30 + 1;
       while (s < PACE.length - 1 && PACE[s][0] === 30 && costAt(cost, s) > (1000 / 30) * ROOM_AT_30) s++;
     }
+    return [s, cost];
+  }
+  function startAt(ms: number) {
+    timing = false;
+    if (pinned || gaveUp) return;
+    const [s, cost] = startStage(ms);
+    litCost = cost;
     best = s;
     setStage(s);
     warm = 6;
@@ -2267,35 +2486,46 @@ export async function createLaserRoom(container: HTMLElement, opts: LaserRoomOpt
     if (tooMany) {
       calm = 0;
       // late, but is it the room? What a frame costs right now says
-      const cost = timed(5, 120);
-      const next = fitting(cost, stage);
-      if (next === stage) {
-        if (stage === PACE.length - 1 && cost > HOPELESS_FRAME) {
-          gaveUp = true;
-          onFail();
-        }
-        // the GPU has the time (or there is nothing left to give up): the page's doing, or the tab's. Leave it a while
-        warm = 10 * rate;
-        return;
-      }
-      wait = 24;
-      setStage(next);
-      warm = 4; // the step itself takes a frame or two
+      if (fenceTiming) probeFrames(5, lateBy);
+      else lateBy(timed(5, 120));
       return;
     }
     calm = share < 0.04 ? calm + 1 : 0;
     if (calm >= wait && stage > best) {
       calm = 0;
-      // back up, as far as a frame fits with a little more room than it takes to stay
-      const up = fitting(timed(5, 120), best, 0.9);
-      // (part of the way: asked again soon, since a frame's cost doesn't quite go with its pixels; no further:
-      // asked less and less often)
-      if (up < stage) {
-        wait = 8;
-        setStage(up);
-      } else wait = Math.min(Math.max(wait, 24) * 2, 96);
-      warm = 4;
+      if (fenceTiming) probeFrames(5, calmBy);
+      else calmBy(timed(5, 120));
     }
+  }
+  /** frames came late, and one costs `cost` ms: the room's doing, or not */
+  function lateBy(cost: number) {
+    if (pinned || gaveUp) return;
+    const next = fitting(cost, stage);
+    if (next === stage) {
+      if (stage === PACE.length - 1 && cost > HOPELESS_FRAME) {
+        gaveUp = true;
+        onFail();
+      }
+      // the GPU has the time (or there is nothing left to give up): the page's doing, or the tab's. Leave it a while
+      warm = 10 * rate;
+      return;
+    }
+    wait = 24;
+    setStage(next);
+    warm = 4; // the step itself takes a frame or two
+  }
+  /** a long calm below where the visit started, and a frame costs `cost` ms: back up? */
+  function calmBy(cost: number) {
+    if (pinned || gaveUp) return;
+    // back up, as far as a frame fits with a little more room than it takes to stay
+    const up = fitting(cost, best, 0.9);
+    // (part of the way: asked again soon, since a frame's cost doesn't quite go with its pixels; no further:
+    // asked less and less often)
+    if (up < stage) {
+      wait = 8;
+      setStage(up);
+    } else wait = Math.min(Math.max(wait, 24) * 2, 96);
+    warm = 4;
   }
   let remembered = false;
   try {
@@ -2335,6 +2565,7 @@ export async function createLaserRoom(container: HTMLElement, opts: LaserRoomOpt
     destroyed = true;
     cancelAnimationFrame(raf);
     dropFences();
+    if (probing) dropProbe(probing);
     clearTimeout(resizeTimer);
     resizer.disconnect();
     watcher.disconnect();
@@ -2355,7 +2586,6 @@ export async function createLaserRoom(container: HTMLElement, opts: LaserRoomOpt
     lasers.dispose();
     bloom.dispose();
     grade.dispose();
-    composer.dispose();
     for (const held of signs.values()) held.sign.then((sg) => sg.dispose(), () => {});
     signs.clear();
     noise.dispose();
@@ -2372,7 +2602,7 @@ export async function createLaserRoom(container: HTMLElement, opts: LaserRoomOpt
   // draws (a program differs between drawing to the screen and into a target): all into targets, but the last pass.
   const quad = new THREE.PlaneGeometry(2, 2);
   const passes = new THREE.Scene();
-  for (const m of [...atmos.materials(), ...lasers.materials(), motion.material, bloom.materialHighPassFilter, ...bloom.separableBlurMaterials, bloom.compositeMaterial, bloom.blendMaterial]) {
+  for (const m of [...atmos.materials(), ...lasers.materials(), motion.material, ...bloomMaterials()]) {
     passes.add(new THREE.Mesh(quad, m));
   }
   const lastPass = new THREE.Scene().add(new THREE.Mesh(quad, grade.material));
@@ -2505,7 +2735,7 @@ export async function createLaserRoom(container: HTMLElement, opts: LaserRoomOpt
   if (opts.debug) {
     (window as unknown as { __laserRoom: unknown }).__laserRoom = {
       ...handle,
-      U, wallU, floorU, dustU, beamU, atmos, lasers, bloom, grade, motion, renderer, camera, viewCam, scene, composer, THREE, bays, travel,
+      U, wallU, floorU, dustU, beamU, atmos, lasers, bloom, grade, motion, renderer, camera, viewCam, scene, composer: { passes: framePasses }, three: FIXTURE_THREE, bays, travel,
       bins: () => ({ x: binsX, y: binsY, data: binData }),
       present,
       frameShown,
@@ -2518,6 +2748,23 @@ export async function createLaserRoom(container: HTMLElement, opts: LaserRoomOpt
       },
       drive: () => ({ speed, slosh, whip, rush }),
       seek,
+      /** the same frame on every visit, for pictures to set side by side: the scroll's push at rest, the page where it
+       * is now, and the clock run from the start to `t` a sixtieth of a second at a time, then held there */
+      still(t: number) {
+        speed = slosh = sloshV = whip = rush = 0;
+        for (const b of bays) {
+          const p = b.page?.();
+          if (p) {
+            b.at = Math.max(0, Math.min(p.end, p.at));
+            b.end = p.end;
+          }
+        }
+        lastAt = bays[0].at;
+        blurOn = 0;
+        frozenAt = t;
+        seek(-1);
+        seek(t);
+      },
       render,
       /** hold the resolution at `r`, whatever the frame rate (for judging frames); auto() hands it back */
       sharp(r = 1) {
@@ -2541,16 +2788,92 @@ export async function createLaserRoom(container: HTMLElement, opts: LaserRoomOpt
       },
       /** time a few frames now, as at the start of a visit (auto() first: a pinned room keeps its stage) */
       timeFrames,
+      /** the signs the room holds: each one's textures (size, bytes with mipmaps, whether sent to the GPU yet: a
+       * neon out of sight is never drawn, so its shape goes up only when a move is made ready for it), the canvases
+       * kept behind them, its triangles and how long it took to build */
+      async signs() {
+        const sent = (t: THREE.Texture) => !!(renderer.properties.get(t) as { __webglTexture?: unknown }).__webglTexture;
+        return Promise.all(
+          [...signs].map(async ([key, h]) => {
+            const sg = await h.sign;
+            return { key, shown: bays.some((b) => b.key === key), onGpu: { shape: sent(sg.texture), glow: sent(sg.glow) }, ...signStats(sg) };
+          }),
+        );
+      },
+      /** build a held sign (by key) or a layout again, `runs` times, each one up to the GPU and waited for: the
+       * build's and the upload's milliseconds, best and middle */
+      async timeSign(what: string | SignLayout, runs = 3) {
+        const layout = typeof what === "string" ? signs.get(what)?.layout() : what;
+        if (!layout) return null;
+        const gl = renderer.getContext();
+        const px = new Uint8Array(4);
+        const build: number[] = [];
+        const upload: number[] = [];
+        let stats: ReturnType<typeof signStats> | null = null;
+        for (let i = 0; i < runs; i++) {
+          const t0 = performance.now();
+          const sg = await loadSign(layout, signOpts());
+          const t1 = performance.now();
+          renderer.initTexture(sg.texture);
+          renderer.initTexture(sg.glow);
+          gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+          upload.push(performance.now() - t1);
+          build.push(t1 - t0);
+          stats = signStats(sg);
+          sg.dispose();
+        }
+        const mid = (a: number[]) => [...a].sort((x, y) => x - y)[a.length >> 1];
+        const r = (v: number) => Math.round(v * 10) / 10;
+        return { ...stats, build: r(mid(build)), buildBest: r(Math.min(...build)), upload: r(mid(upload)), uploadBest: r(Math.min(...upload)) };
+      },
+      /** the start of a visit's timing both ways, side by side, on the room as it is now: the frames read back (as the
+       * room does now) and, with room-fence on, fenced (as it would). Each with the stage a visit would start at. */
+      compareTiming(most = 7): Promise<Record<string, number | string>> {
+        const readback = timed(most, 400);
+        const asIs = { readback, readbackStage: startStage(readback)[0] };
+        if (!fenceTiming) return Promise.resolve(asIs);
+        return new Promise((resolve) => {
+          const go = () => (probing ? setTimeout(go, 20) : probeFrames(most, (gpu) => resolve({ ...asIs, fenced: gpu, fencedStage: startStage(gpu)[0], how: probeHow })));
+          setTimeout(go, 50);
+        });
+      },
+      /** what a whole frame of the room costs here, as it is now (the stage it is pinned to: pace(n) first), in ms:
+       * `n` frames drawn back to back, each waited for (a pixel read back), after three that bring the GPU's clock
+       * up and aren't counted */
       measure(n = 20) {
-        // GPU time for n frames, forced with a readPixels each frame
         const px = new Uint8Array(4);
         const gl = renderer.getContext();
+        for (let i = 0; i < 3; i++) {
+          render();
+          gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        }
         const t0 = performance.now();
         for (let i = 0; i < n; i++) {
           render();
           gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
         }
         return (performance.now() - t0) / n;
+      },
+      /** what showing a finished frame turned to a moved camera costs (the last pass's turning, see GRADE_FRAG), in
+       * ms: `n` shown back to back, the camera a hair either side of where it is, each waited for */
+      measureTurn(n = 40) {
+        const px = new Uint8Array(4);
+        const gl = renderer.getContext();
+        render();
+        const at = viewCam.position.clone();
+        const turn = (i: number) => {
+          viewCam.position.set(at.x + (i & 1 ? 0.02 : -0.02), at.y, at.z);
+          viewCam.updateMatrixWorld();
+          present(true);
+          gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        };
+        for (let i = 0; i < 3; i++) turn(i);
+        const t0 = performance.now();
+        for (let i = 0; i < n; i++) turn(i);
+        const ms = (performance.now() - t0) / n;
+        viewCam.position.copy(at);
+        viewCam.updateMatrixWorld();
+        return ms;
       },
     };
   }

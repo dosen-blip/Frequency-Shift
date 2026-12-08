@@ -1,15 +1,58 @@
 @import "tailwindcss";
 
+/* Trial (build-level, so it cannot be a ?try= switch): building with
+   TRY_BUILD=assets-tailwind drops the line above, since no Tailwind class is
+   used on the site, and puts back, in its place, only the part of Tailwind's
+   reset that the site relies on: the block between the markers below (see
+   tryWithoutTailwind in vite.config.ts). It keeps Tailwind's layers, so the
+   site's own rules still win over it exactly as they do now; the fallback for
+   browsers without @property keeps the ghost button's laser edge there; and
+   screen-reader text keeps the two lines Tailwind's sr-only added.
+   TRY_BUILD=assets-tailwind-lite does the same but keeps Tailwind for its one
+   pass that writes plainer colours where the site mixes them, for browsers
+   older than 2023. Without the variable the build is as before and the block
+   is a comment.
+try:assets-tailwind
+@layer properties, base, utilities;
+@layer properties {
+  @supports (((-webkit-hyphens: none)) and (not (margin-trim: inline))) or ((-moz-orient: inline) and (not (color: rgb(from red r g b)))) {
+    *, ::before, ::after { --room-sweep: 0deg; }
+  }
+}
+@layer base {
+  *, ::after, ::before { box-sizing: border-box; border: 0 solid; margin: 0; padding: 0; }
+  html { line-height: 1.5; tab-size: 4; -webkit-tap-highlight-color: transparent; }
+  h1, h2, h3, h4, h5, h6 { font-size: inherit; font-weight: inherit; }
+  a { color: inherit; text-decoration: inherit; }
+  b, strong { font-weight: bolder; }
+  small { font-size: 80%; }
+  ol, ul, menu { list-style: none; }
+  img, svg, video, canvas, audio, iframe, embed, object { display: block; vertical-align: middle; }
+  img, video { max-width: 100%; height: auto; }
+  button, input, select, optgroup, textarea { font: inherit; font-feature-settings: inherit; font-variation-settings: inherit; letter-spacing: inherit; color: inherit; opacity: 1; background-color: transparent; border-radius: 0; }
+  button { -webkit-appearance: button; appearance: button; }
+  [hidden]:where(:not([hidden="until-found"])) { display: none !important; }
+}
+@layer utilities {
+  .sr-only { clip-path: inset(50%); margin: -1px; }
+}
+try:assets-tailwind */
+
 /* Site typefaces, self-hosted under the SIL Open Font License
    (licences in public/media/fonts). Two only: Fraunces sets titles; Instrument
    Sans sets everything else (reading text, subheads, controls, dates and
    labels). */
+/* Fraunces with its softness and wonky letters fixed where every title sets
+   them (--display-axes below) and its weight kept from 400 to 700, the weights
+   the titles use (400 for the home page's notice when nothing is on sale): half
+   the download of the full variable font (fraunces-latin-full.woff2, kept as the
+   source to cut it from again). */
 @font-face {
   font-family: "Fraunces";
   font-style: normal;
-  font-weight: 100 900;
+  font-weight: 400 700;
   font-display: swap;
-  src: url("/media/fonts/fraunces-latin-full.woff2") format("woff2");
+  src: url("/media/fonts/fraunces-latin-soft-wonk-400-700.woff2") format("woff2");
 }
 
 @font-face {
@@ -2567,6 +2610,18 @@ select {
   transform: translate(-58%, -50%) scale(1);
 }
 
+/* Trial (?try=page-wordmark): the trail is moved by its own translate (set by
+   the script on the trail alone), not by top and left, so following the
+   pointer lays nothing out and restyles nothing else in the sign */
+html:not(.try-none, .try--page-wordmark) .neon-wordmark__cursor-trail {
+  top: 0;
+  left: 0;
+  transition:
+    translate 115ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 420ms ease,
+    transform 520ms ease;
+}
+
 .neon-wordmark__layer--core {
   z-index: 2;
   filter:
@@ -4845,6 +4900,14 @@ html.has-room .button--ghost {
   animation-play-state: paused;
 }
 
+/* Trial (?try=page-noblur): no blur of the room behind the panels on the home
+   page and the archive cards' buttons. The panels are 76 to 86 per cent smoked
+   glass, the buttons sit on a card; what shows through is the room unblurred. */
+html:not(.try-none, .try--page-noblur) :is(.home-event__content, .home-manifesto__copy, .home-event .empty-state, .archive-card__action) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
 @keyframes room-lap {
   to {
     --room-sweep: 360deg;
@@ -6167,6 +6230,27 @@ html:not(.has-room) .glint {
   background: radial-gradient(closest-side, rgba(54, 204, 255, 0.22), rgba(54, 204, 255, 0.05) 55%, transparent);
 }
 
+/* Trial (?try=page-glasslayers): every piece at half size, doubled by the
+   script's transform, so each holds a quarter of the pixels (they are soft
+   light, with nothing sharp in them) */
+html:is(.try-page-glasslayers, .try-all) .glint__glow-a { --size: 20rem; }
+html:is(.try-page-glasslayers, .try-all) .glint__glow-b { --size: 13rem; }
+html:is(.try-page-glasslayers, .try-all) .glint__glow-c { --size: 10rem; }
+html:is(.try-page-glasslayers, .try-all) .glint__slab-near { --size: 23rem; }
+html:is(.try-page-glasslayers, .try-all) .glint__slab-far { --size: 11rem; }
+html:is(.try-page-glasslayers, .try-all) .glint__edge-near { --size: 11rem; }
+html:is(.try-page-glasslayers, .try-all) .glint__inner-near { --size: 9rem; }
+html:is(.try-page-glasslayers, .try-all) .glint__outer-near { --size: 8rem; }
+html:is(.try-page-glasslayers, .try-all) .glint__edge-far { --size: 8rem; }
+html:is(.try-page-glasslayers, .try-all) .glint__inner-far { --size: 7rem; }
+html:is(.try-page-glasslayers, .try-all) .glint__outer-far { --size: 5rem; }
+
+html:is(.try-page-glasslayers, .try-all) .glint .glint__spread {
+  width: 210px;
+  height: 120px;
+  margin: -60px 0 0;
+}
+
 /* ---------- The haze below the hero (public/after-hero-haze.js) ----------
    A room of pink haze, lit by lamps off the screen's edges and by the laser
    rigs that strike on as each section comes into view, with snow and a few
@@ -6442,16 +6526,35 @@ html.has-room :is(p:not([class]), .page-intro, .prose li, dd, .home-event__summa
 /* Grit ------------------------------------------------------------------------
    Film grain: a fine, still grain over the whole site, like a photocopied flyer.
    It does not shift: a grain that crawls a few times a second kept the whole
-   page busy. Drawn once as a small tile. */
+   page busy. Drawn once as a small tile, over the screen and no further (it
+   reached half a screen past every edge from when it shifted, four screens of
+   layer blended over the page for one seen). */
 body::after {
   position: fixed;
-  inset: -50%;
+  inset: 0;
   z-index: 300;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   content: "";
   opacity: 0.09;
   mix-blend-mode: overlay;
   pointer-events: none;
+}
+
+/* Trials (?try=…). page-grain: the same grain from a ready-made picture of it
+   (public/media/grain/, drawn once from this very pattern in Chrome, at one and
+   two pixels to the point; sharper screens take the two) instead of working the
+   pattern out as the page is drawn. page-grainflat: the grain laid over the page
+   plainly, without the overlay blend, so the screen under it need not be read
+   back every frame; a plain grain lightens the blacks by a hair that the overlay
+   left alone, so it is kept fainter to match the mid tones. */
+html:is(.try-page-grain, .try-all) body::after {
+  background-image: image-set(url("/media/grain/grain-1x.webp") 1x, url("/media/grain/grain-2x.webp") 2x);
+  background-size: 220px 220px;
+}
+
+html:is(.try-page-grainflat, .try-all) body::after {
+  opacity: 0.02;
+  mix-blend-mode: normal;
 }
 
 /* Stone ------------------------------------------------------------------------------------------------------------
@@ -6871,6 +6974,13 @@ html.has-room .site-footer .footer-brand .neon-lockup--footer {
 /* (stronger than the site's shared photo dimming, hover included) */
 html .archive-card a .archive-card__visual--flyer img.archive-card__flyer-fill {
   filter: blur(1.6rem) saturate(1.1) brightness(0.45);
+}
+
+/* Trial (?try=page-flyerfill): the fill is a small copy of the flyer blurred
+   ahead of time (public/media/events/*-fill.webp; public/home-page.js swaps it
+   in), so the page no longer blurs it as it draws */
+html:is(.try-page-flyerfill, .try-all) .archive-card a .archive-card__visual--flyer img.archive-card__flyer-fill[data-fill] {
+  filter: saturate(1.1) brightness(0.45);
 }
 
 .archive-card__visual--flyer .archive-card__flyer {
@@ -7872,6 +7982,67 @@ html.has-room :is(.page-shell .section--rule, .page-shell > .detail-grid, .archi
 @media (prefers-reduced-motion: reduce) {
   html.has-room :is(.home-feature, .home-memory, .home-manifesto, .page-shell .section--rule, .page-shell > .detail-grid, .archive-detail-layout)::before {
     background-position: 50% 50%, 50% 50%;
+    animation: none;
+  }
+}
+
+/* Trial (?try=page-beam): the line stays still and the point of light runs in
+   a piece of its own (public/home-page.js puts one in each beam), moved by
+   transform, which the compositor does alone, instead of the line being drawn
+   again every frame with its glow; it stops while off the screen. The piece is
+   cut at the line's ends as before; its glow is its own. */
+html:not(.try-none, .try--page-beam).has-room :is(.home-feature, .home-memory, .home-manifesto)::before,
+html:not(.try-none, .try--page-beam).has-room :is(.page-shell .section--rule, .page-shell > .detail-grid, .archive-detail-layout)::before {
+  background:
+    linear-gradient(90deg, transparent, var(--laser-pink, #ff3fa4) 14%, var(--tube-core, #ffe6f4) 50%, var(--laser-cyan, #38ddeb) 86%, transparent) 50% 50% / 100% 1px no-repeat;
+  animation: none;
+}
+
+.beam-run {
+  display: none;
+}
+
+html:not(.try-none, .try--page-beam).has-room .beam-run {
+  position: absolute;
+  top: -1px;
+  right: var(--content-pad);
+  left: var(--content-pad);
+  display: block;
+  height: 3px;
+  clip-path: inset(-12px 0);
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+html:not(.try-none, .try--page-beam).has-room :is(.page-shell .section--rule, .page-shell > .detail-grid, .archive-detail-layout) > .beam-run {
+  right: 0;
+  left: 0;
+}
+
+.beam-run i {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(closest-side, #fff, rgba(255, 196, 232, 0.55) 45%, transparent) 0 50% / 12rem 100% no-repeat;
+  filter: drop-shadow(0 0 4px rgba(235, 115, 193, 0.5));
+  animation: beam-run 11s ease-in-out infinite alternate;
+}
+
+.beam-run.is-away i {
+  animation-play-state: paused;
+}
+
+@keyframes beam-run {
+  from {
+    transform: translateX(-12rem);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .beam-run i {
+    transform: translateX(calc(50% - 6rem));
     animation: none;
   }
 }

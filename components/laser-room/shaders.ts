@@ -28,15 +28,24 @@ uniform sampler2D uGlowTex;
 uniform vec2 uGlowCenter, uGlowSize;   // the glow texture's rectangle on the wall plane
 uniform vec2 uLogoC, uLogoHalf;
 uniform float uLogoZ;
+#ifdef ROOM_EXACT
+uniform int uVplN;             // how many of the lights have any power (they come first; the rest add nothing)
+#endif
 
 void signLight(vec3 p, vec3 n, vec3 V, float rough, out vec3 diff, out vec3 spec){
   float d = 0., s = 0.;
   float shin = mix(220., 8., rough);
   for (int i = 0; i < NVPL; i++){
+#ifdef ROOM_EXACT
+    if (i >= uVplN) break;
+#endif
     vec3 L = uVpl[i].xyz - p;
     float d2 = dot(L, L);
     vec3 l = L * inversesqrt(d2);
     float ndl = max(dot(n, l), 0.);
+#ifdef ROOM_EXACT
+    if (ndl <= 0.) continue;   // a light behind the surface adds nothing, highlight included
+#endif
     float f = uVpl[i].w / (d2 + .28);          // softened inverse square: each light stands for a patch of tube
     d += ndl * f;
     vec3 h = normalize(l + V);
@@ -96,6 +105,9 @@ void main(){
 
   col *= mix(.35, 1., smoothstep(0., .9, vPos.y - uFloorY));             // contact shadow at the floor
   gl_FragColor = vec4(col, 1.);
+#ifdef LEAN_OUT
+  gl_FragColor.rgb *= vec3(1.0078125, 1.0078125, 1.015625);   // (see fx.ts LEAN_LIFT)
+#endif
 }
 `
 
@@ -193,6 +205,9 @@ void main(){
   // the cards' own light doesn't fall away: they stand right there
   col += cardLight(vPos, rd, rough, puddle, fres) * mix(.6, 1., clamp(A.r * 3., 0., 1.));
   gl_FragColor = vec4(col, 1.);
+#ifdef LEAN_OUT
+  gl_FragColor.rgb *= vec3(1.0078125, 1.0078125, 1.015625);   // (see fx.ts LEAN_LIFT)
+#endif
 }
 `
 
@@ -258,6 +273,12 @@ ${SIGN_LIGHT}
 ${SIGN_WAVE}
 uniform sampler2D uMark;
 uniform vec4 uMarkST;    // the shape texture's repeat (xy) and offset (zw), from the sign's box to the padded texture
+// the shape's coverage: its alpha, or the red of a one-channel shape (the sign-r8 trial)
+#ifdef MARK_R
+#define MARK_CH r
+#else
+#define MARK_CH a
+#endif
 uniform float uEmit, uFlash, uRoom, uPass, uCoreLod, uSwell, uFringe;
 uniform vec3 uTubeCol, uCoreCol, uEye, uAmb;
 uniform vec3 uTubeColB, uCoreColB;   // the tubes' colour at the sign's right end (the left end is uTubeCol): a piece
@@ -283,16 +304,16 @@ void main(){
       vec2 q = (vBox - uIcon.xy) * vec2(uBoxAspect, 1.);
       vec2 rad = q / max(length(q), 1e-5) / vec2(uBoxAspect, 1.) * uIcon.z * .0035 * waveMask(vBox);
       vec2 split = d * uFringe + rad;
-      cov = vec3(texture(uMark, markUv(vBox - d - split), -.75).a, texture(uMark, uv, -.75).a, texture(uMark, markUv(vBox - d + split), -.75).a);
+      cov = vec3(texture(uMark, markUv(vBox - d - split), -.75).MARK_CH, texture(uMark, uv, -.75).MARK_CH, texture(uMark, markUv(vBox - d + split), -.75).MARK_CH);
     } else {
       // read a little sharper than the screen asks for: the letters are the one fine detail that has to stay crisp
-      cov = vec3(texture(uMark, uv, -.75).a);
+      cov = vec3(texture(uMark, uv, -.75).MARK_CH);
     }
     float a = max(cov.r, max(cov.g, cov.b));
     if (a < .02) discard;
     vec3 chan = smoothstep(.38, .62, cov);   // a tight edge: crisp, still not stair-stepped
     float alpha = max(chan.r, max(chan.g, chan.b));
-    float core = smoothstep(.42, .95, textureLod(uMark, uv, uCoreLod).a);
+    float core = smoothstep(.42, .95, textureLod(uMark, uv, uCoreLod).MARK_CH);
     // the gas never sits quite still: a slow, broad swell of brightness moving along the strokes
     float drift = fbm(uv * vec2(3., 1.2) + vec2(uTime * .05, -uTime * .03));
     // the brand pink all through the stroke, only the very middle of the thickest strokes running a little paler
@@ -311,7 +332,13 @@ void main(){
       float glint = pow(.5 + .5 * sin(th - uTime * .45), 14.) + .6 * pow(.5 + .5 * sin(th * 2. + uTime * .31 + 1.7), 18.);
       emit = mix(emit, coreCol * uLight * uEmit * 1.15, glint * wm * .45);
     }
-    if (uPass > .5){ gl_FragColor = vec4(emit, alpha); return; }
+    if (uPass > .5){
+      gl_FragColor = vec4(emit, alpha);
+#ifdef LEAN_OUT
+      gl_FragColor.rgb *= vec3(1.0078125, 1.0078125, 1.015625);   // (see fx.ts LEAN_LIFT)
+#endif
+      return;
+    }
     vec3 glass = vec3(.05, .035, .045) * uRoom * (1. - min(uLight, 1.));   // the unlit face, seen by room light
     gl_FragColor = vec4(emit + glass, alpha);
     return;
@@ -412,7 +439,7 @@ void main(){
 export const MOTION_FRAG = /* glsl */ `
 uniform sampler2D tDiffuse;
 uniform vec2 uDir;
-varying vec2 vUv;
+varying highp vec2 vUv;
 void main(){
   vec3 acc = vec3(0.);
   float total = 0.;
@@ -423,6 +450,9 @@ void main(){
     total += w;
   }
   gl_FragColor = vec4(acc / total, 1.);
+#ifdef LEAN_OUT
+  gl_FragColor.rgb *= vec3(1.0078125, 1.0078125, 1.015625);   // (see fx.ts LEAN_LIFT)
+#endif
 }
 `
 
@@ -447,6 +477,9 @@ float fogBank(vec3 p){
   // the surface's swell: a slow, wide map over the floor; where it sinks the fog lies thin
   float swell = texture(uNoise, p * vec3(.075, 0., .075) + vec3(t * .014, .31, -t * .01)).r;
   float top = uFogH * (.35 + 1.6 * swell);
+#ifdef ROOM_EXACT
+  if (y >= top) return 0.;   // (low below is 0 up here: the same nothing, without the four look-ups)
+#endif
   // the body: billows carried along by a second noise (the fold), drifting across the room
   vec3 r = p * vec3(.2, .48, .2) + vec3(t * .03, t * .012, -t * .019);
   vec3 w = vec3(texture(uNoise, r * .55 + vec3(.13, .57, .31)).r, texture(uNoise, r * .55 + vec3(.71, .29, .83) - t * .004).r, .5) - .5;
@@ -480,6 +513,9 @@ varying vec2 vUv;
 ${FOG_BANK}
 
 float n3(vec3 p){ return texture(uNoise, p).r; }
+#ifdef SMOKE_SHADOW_CHEAP
+vec3 shadeFold;   // the fold at the sample last looked up (see shadowAt)
+#endif
 
 float density(vec3 p){
   float t = uTime;
@@ -488,23 +524,47 @@ float density(vec3 p){
                 n3(q * .8 + vec3(.71, .29, .83) - t * .007),
                 n3(q * .8 + vec3(.43, .91, .17) + t * .0055));
   q += (w - .5) * .62;                                          // the fold: noise carried along by noise
+#ifdef SMOKE_SHADOW_CHEAP
+  shadeFold = w - .5;
+#endif
   float n = n3(q) * .52 + n3(q * 2.21 + (w - .5) * .25) * .3 + n3(q * 4.7 - t * .013) * .18;
   float pool = exp(-max(p.y - uFloorY, 0.) * .38);              // pools along the floor
   float wall = exp(-max(p.z, 0.) * .2);                         // gathers against the wall
   float body = pool * (.62 + .5 * wall);
   return smoothstep(.44, .72, n) * body * uSmoke;
 }
+#ifdef SMOKE_SHADOW_CHEAP
+// On trial (?try=room-smoke-shadow): the smoke's shade from itself, looked up for less. The same billows, folded the
+// way the sample being lit folds them (the fold barely changes over a metre, the shade's reach), and without the
+// finest of the three layers (its mean instead): two look-ups for each of the two points on the way to the sign,
+// not six.
+float shadowAt(vec3 p){
+  float t = uTime;
+  vec3 q = p * vec3(.1, .125, .11) + vec3(t * .017, -t * .026, t * .011) + shadeFold * .62;
+  float n = n3(q) * .52 + n3(q * 2.21 + shadeFold * .25) * .3 + .09;
+  float pool = exp(-max(p.y - uFloorY, 0.) * .38);
+  float wall = exp(-max(p.z, 0.) * .2);
+  return smoothstep(.44, .72, n) * pool * (.62 + .5 * wall) * uSmoke;
+}
+#endif
 
 vec3 lightAt(vec3 p){
   float s = 0.;
   for (int i = 0; i < NHAZE; i++){
+#ifdef ROOM_EXACT
+    if (uHazeL[i].w <= 0.) continue;
+#endif
     vec3 L = uHazeL[i].xyz - p;
     float d2 = dot(L, L);
     s += uHazeL[i].w / (d2 + 1.4) * exp(-sqrt(d2) * .4);
   }
   // smoke between this point and the sign's middle shades it, so banks have a lit side and a dark side
   vec3 toL = normalize(uHazeL[0].xyz - p);
+#ifdef SMOKE_SHADOW_CHEAP
+  float occ = shadowAt(p + toL * .45) + shadowAt(p + toL * 1.1) * .7;
+#else
   float occ = density(p + toL * .45) + density(p + toL * 1.1) * .7;
+#endif
   return uLightCol * s * uLight * exp(-occ * 2.6);
 }
 
@@ -580,6 +640,9 @@ void main(){
   vec2 rdir = normalize(vUv - src0 + 1e-5);
   float flick = .3 + 1.5 * fbm(rdir * 3.5 + vec2(uTime * .09, -uTime * .07));
   gl_FragColor = vec4(rays * flick, 1.);
+#ifdef LEAN_OUT
+  gl_FragColor.rgb *= vec3(1.0078125, 1.0078125, 1.015625);   // (see fx.ts LEAN_LIFT)
+#endif
 }
 `
 
@@ -714,7 +777,17 @@ void beamAt(int i, vec3 E, vec3 rd, float T, float blur, float tMin, bool mirror
     vec3 dO = E + rd * tO - O;
     float dO2 = dot(dO, dO);
     float ra = max(.035, tO * uPixAngle * 1.5);
+#ifdef ROOM_EXACT
+    // The floor's reflection can't tell ahead which beams point at the place on the floor it is seen from, so it looks
+    // far round every head (as a beam flagged as pointing at the eye does). Out there only a star shows, and a star
+    // only where the beam points within a few degrees of this eye (into > .97, below): asked first, the rest skip it.
+    // (Past six widths the hot point is under exp(-36) of its light: nothing.)
+    bool head = dO2 < ra * ra * 36.;
+    if (!head && (mirrored || uBeamD[i].w < 0.) && dO2 < ra * ra * 8100.) head = dot(-D, normalize(O - E)) > .97;
+    if (head){
+#else
     if (dO2 < ra * ra * (mirrored || uBeamD[i].w < 0. ? 8100. : 36.)){
+#endif
       float into = max(dot(-D, normalize(O - E)), 0.);
       float stare = into > .97 ? pow(into, 400.) : 0.;
       float flare = stare > 0. ? exp(-sqrt(dO2) / (ra * (2. + 9. * stare))) * stare * 1.2 : 0.;
@@ -783,6 +856,9 @@ vec3 spot(int i, vec3 P){
   vec4 O4 = uBeamO[i];
   vec3 dd = P - (O4.xyz + uBeamD[i].xyz * abs(uBeamD[i].w));
   float d2 = dot(dd, dd);
+#ifdef ROOM_EXACT
+  if (d2 > .6) return vec3(0.);   // out here both glows are under a billionth of the dot's light
+#endif
   return uBeamC[i].rgb * O4.w * (exp(-d2 / .0009) * 2. + exp(-d2 / .03) * .15);
 }
 vec3 spots(vec3 P){
@@ -817,10 +893,20 @@ void main(){
     float fade = exp(-max(P.z - 4., 0.) * .18);
     // under the fog, as much of the reflection and the spots shows as the smoke and fog let through
     fade *= texture(tSmoke, vUv).a;
+#ifdef ROOM_REFLECT_CUT
+    // On trial (?try=room-reflect-cut): where under half a percent of the reflection would show (far toward the
+    // camera, or deep in the fog), none of it is looked for
+    if (fade * fres > .005) light += beams(P + n * .002, rr, T2, rough * .02, 0., true) * fres * mix(.2, 1., puddle) * uReflect * fade;
+    if (fade > .005) light += spots(P) * uSpot * (1. - .6 * puddle) * fade;
+#else
     light += beams(P + n * .002, rr, T2, rough * .02, 0., true) * fres * mix(.2, 1., puddle) * uReflect * fade;
     light += spots(P) * uSpot * (1. - .6 * puddle) * fade;
+#endif
   }
   gl_FragColor = vec4(col + light * uGain, 1.);
+#ifdef LEAN_OUT
+  gl_FragColor.rgb *= vec3(1.0078125, 1.0078125, 1.015625);   // (see fx.ts LEAN_LIFT)
+#endif
 }
 `
 
@@ -834,7 +920,10 @@ uniform sampler2D tDiffuse, tOcc, tSmoke, tRays;
 uniform vec2 uSmokeTexel;
 uniform float uWeight, uRays;
 uniform vec3 uRayCol;
-varying vec2 vUv;
+#ifdef ROOM_EXACT
+uniform float uSignSeen;   // whether any of the sign is on the screen (its light target is black when not)
+#endif
+varying highp vec2 vUv;
 
 void main(){
   vec3 col = texture(tDiffuse, vUv).rgb;
@@ -845,17 +934,30 @@ void main(){
   sm += texture(tSmoke, vUv + vec2(0., uSmokeTexel.y)) * .15;
   sm += texture(tSmoke, vUv - vec2(0., uSmokeTexel.y)) * .15;
   // the smoke thins over the lit tubes, so they read clearly through it without being cut out of it
+#ifdef ROOM_EXACT
+  vec3 src = uSignSeen > .5 ? texture(tOcc, vUv).rgb : vec3(0.);
+#else
   vec3 src = texture(tOcc, vUv).rgb;
+#endif
   float tubes = clamp(dot(src, vec3(.4, .3, .3)) * 2.5, 0., 1.);
   sm.a = mix(sm.a, 1., tubes * .92);
   sm.rgb *= 1. - tubes * .85;
   col = col * sm.a + sm.rgb;
 
+#ifdef ROOM_EXACT
+  if (uRays > 0.){
+#endif
   vec3 rays = texture(tRays, vUv).rgb;
   float inside = clamp(dot(src, vec3(.4, .3, .3)) * 2., 0., 1.);
   float inSmoke = .3 + 1.6 * (1. - sm.a);
   col += rays * uWeight * uRays * uRayCol * inSmoke * (1. - .9 * inside);
+#ifdef ROOM_EXACT
+  }
+#endif
   gl_FragColor = vec4(col, 1.);
+#ifdef LEAN_OUT
+  gl_FragColor.rgb *= vec3(1.0078125, 1.0078125, 1.015625);   // (see fx.ts LEAN_LIFT)
+#endif
 }
 `
 
@@ -933,7 +1035,15 @@ void main(){
     col = vec3(texture(tDiffuse, vUv - off).r, texture(tDiffuse, vUv).g, texture(tDiffuse, vUv + off).b) * uExposure;
   } else {
     vec2 at = warped(vUv);
+#ifdef ROOM_GRADE
+    // On trial (?try=room-grade): one sharp look-up for all three colours where the colour fringe is under a quarter
+    // of a pixel (the middle of the screen, where the sign is), and toward the edges plain look-ups for red and blue,
+    // which the fringe spreads by more than the difference: five or seven reads instead of fifteen
+    vec3 mid = crisp(at);
+    col = (dot(off, off) < .0625 * dot(uTexel, uTexel) ? mid : vec3(texture(tDiffuse, at - off).r, mid.g, texture(tDiffuse, at + off).b)) * uExposure;
+#else
     col = vec3(crisp(at - off).r, crisp(at).g, crisp(at + off).b) * uExposure;
+#endif
     // A strip the frame never saw (the camera has turned past its edge since it was drawn, a sliver at the edge of
     // the screen, for a frame, in a fast scroll or a move between pages): the frame's nearest edge, blurred the
     // more the further out (as the motion itself blurs it) and a little darker, rather than its last row of pixels
@@ -963,4 +1073,66 @@ void main(){
   // a last dither against banding in the long, dark gradients
   gl_FragColor.rgb += (h(gl_FragCoord.xy + 3.7) - .5) / 255.;
 }
+`
+
+/**
+ * On trial (?try=room-bloom): the bloom as a dual filter (see fx.ts DualBloomPass). The bright parts at half size,
+ * picked out as UnrealBloomPass picks them (a pixel brighter than the threshold keeps all its light, a dimmer one
+ * none, over a narrow step); then each level down the chain a quarter the size of the one before, from five taps;
+ * then back up, each level from the next smaller one (four taps between the finest levels, a nine-tap tent between
+ * the small ones); and last the finished glow added over the frame.
+ */
+export const BLOOM_BRIGHT_FRAG = /* glsl */ `
+uniform sampler2D tDiffuse;
+uniform float uThreshold;
+varying highp vec2 vUv;
+void main(){
+  vec3 c = texture(tDiffuse, vUv).rgb;
+  gl_FragColor = vec4(c * smoothstep(uThreshold, uThreshold + .01, luminance(c)), 1.);
+#ifdef LEAN_OUT
+  gl_FragColor.rgb *= vec3(1.0078125, 1.0078125, 1.015625);   // (see fx.ts LEAN_LIFT)
+#endif
+}
+`
+export const BLOOM_DOWN_FRAG = /* glsl */ `
+uniform sampler2D tDiffuse;
+uniform vec2 uTexel;   // one pixel of the level read from
+varying highp vec2 vUv;
+void main(){
+  vec3 s = texture(tDiffuse, vUv).rgb * 4.;
+  s += texture(tDiffuse, vUv + uTexel).rgb;
+  s += texture(tDiffuse, vUv - uTexel).rgb;
+  s += texture(tDiffuse, vUv + vec2(uTexel.x, -uTexel.y)).rgb;
+  s += texture(tDiffuse, vUv - vec2(uTexel.x, -uTexel.y)).rgb;
+  gl_FragColor = vec4(s * .125, 1.);
+#ifdef LEAN_OUT
+  gl_FragColor.rgb *= vec3(1.0078125, 1.0078125, 1.015625);   // (see fx.ts LEAN_LIFT)
+#endif
+}
+`
+export const BLOOM_UP_FRAG = /* glsl */ `
+uniform sampler2D tDiffuse;
+uniform vec2 uTexel;   // one pixel of the smaller level read from
+uniform float uGain;
+varying highp vec2 vUv;
+void main(){
+#ifdef NEAR
+  vec2 h = uTexel * .5;
+  vec3 s = texture(tDiffuse, vUv + h).rgb + texture(tDiffuse, vUv - h).rgb
+         + texture(tDiffuse, vUv + vec2(h.x, -h.y)).rgb + texture(tDiffuse, vUv - vec2(h.x, -h.y)).rgb;
+  s *= .25;
+#else
+  vec3 s = texture(tDiffuse, vUv).rgb * .25;
+  s += (texture(tDiffuse, vUv + vec2(uTexel.x, 0.)).rgb + texture(tDiffuse, vUv - vec2(uTexel.x, 0.)).rgb
+      + texture(tDiffuse, vUv + vec2(0., uTexel.y)).rgb + texture(tDiffuse, vUv - vec2(0., uTexel.y)).rgb) * .125;
+  s += (texture(tDiffuse, vUv + uTexel).rgb + texture(tDiffuse, vUv - uTexel).rgb
+      + texture(tDiffuse, vUv + vec2(uTexel.x, -uTexel.y)).rgb + texture(tDiffuse, vUv - vec2(uTexel.x, -uTexel.y)).rgb) * .0625;
+#endif
+  gl_FragColor = vec4(s * uGain, 1.);
+}
+`
+export const BLOOM_FINAL_FRAG = /* glsl */ `
+uniform sampler2D tDiffuse;
+varying highp vec2 vUv;
+void main(){ gl_FragColor = vec4(texture(tDiffuse, vUv).rgb, 1.); }
 `

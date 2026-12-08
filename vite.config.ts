@@ -115,6 +115,43 @@ function localLaserLab() {
   };
 }
 
+// Build-level trials, for changes that cannot be switched by the page's address (?try=): TRY_BUILD=name,name (or
+// all) when building turns each on; without it the build is exactly as before. scripts/export-pages.mjs reads the
+// same variable for its own.
+//   assets-tailwind: no Tailwind (the site uses none of its classes), only the part of its reset the site relies on,
+//     written out in app/globals.css between the try:assets-tailwind markers. Tailwind's pass over the stylesheet
+//     also wrote plainer colours for browsers older than 2023 where the site mixes colours (color-mix): those go too.
+//   assets-tailwind-lite: the same, but Tailwind stays as that pass only (no reset, theme or classes of its own),
+//     so the older browsers keep their plainer colours; a smaller saving.
+// Kept on 7 December 2026: assets-tailwind-lite (and assets-nojpg in scripts/export-pages.mjs) are on by default;
+// TRY_BUILD=none builds without them, TRY_BUILD=-name without one.
+const tryBuild = (process.env.TRY_BUILD ?? "").split(",").filter(Boolean);
+const BUILD_ON = ["assets-tailwind-lite", "assets-nojpg"];
+const triedBuild = (name: string) =>
+  tryBuild.includes(name) ||
+  (tryBuild.includes("all") && name !== "assets-tailwind") ||
+  (BUILD_ON.includes(name) && !tryBuild.includes("none") && !tryBuild.includes("-" + name));
+
+function tryWithoutTailwind() {
+  const lite = triedBuild("assets-tailwind-lite");
+  const on = lite || triedBuild("assets-tailwind");
+  return {
+    name: "frequency-shift-try-without-tailwind",
+    enforce: "pre" as const,
+    transform(code: string, id: string) {
+      if (!on || !/\/app\/globals\.css(?:\?|$)/.test(id)) return null;
+      const swapped = code.replace(
+        /@import "tailwindcss";[\s\S]*?\ntry:assets-tailwind\n([\s\S]*?)\ntry:assets-tailwind \*\//,
+        // the lite pass writes the @property fallback itself, so the block's own copy stays out
+        (_match, reset: string) =>
+          lite ? `@tailwind utilities source(none);\n${reset.replace(/@layer properties \{[\s\S]*?\n\}\n/, "")}` : reset,
+      );
+      if (swapped === code) throw new Error("assets-tailwind: the reset markers in app/globals.css were not found");
+      return { code: swapped, map: null };
+    },
+  };
+}
+
 const localBindingConfig = {
   main: "./worker/index.ts",
   compatibility_flags: ["nodejs_compat"],
@@ -160,6 +197,7 @@ export default defineConfig(async () => {
       ? { watch: { useFsEvents: false, usePolling: true } }
       : undefined,
     plugins: [
+      tryWithoutTailwind(),
       localGlassLab(),
       localLaserLab(),
       vinext(),

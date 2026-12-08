@@ -4,16 +4,14 @@
   var root = document.documentElement;
   var body = document.body;
   var header = document.querySelector(".site-header");
-  var mobileNav = document.querySelector(".mobile-nav");
-  var menuButton = document.querySelector(".mobile-nav__toggle");
-  var menuPanel = document.querySelector(".mobile-nav__panel");
-  var menuBackdrop = document.querySelector(".mobile-nav__backdrop");
-  var menuLinks = menuPanel ? menuPanel.querySelectorAll("a") : [];
   var revealElements = document.querySelectorAll("[data-reveal]");
   var hero = document.querySelector(".route-hero");
-  var menuOpen = false;
   var scrollFrame = 0;
   var prefetched = {};
+  // trials (?try=a,b or all). page-wordmark: a sign's flicker drawing fetched as it nears the screen (none for a copy
+  // hidden at this width), its trail moved by translate, a flicker restarted without a re-layout
+  var tries = (new URLSearchParams(location.search).get("try") || "").split(",");
+  var lazySign = tries.indexOf("none") < 0 && tries.indexOf("-page-wordmark") < 0;
 
   function each(items, callback) {
     for (var index = 0; index < items.length; index += 1) {
@@ -45,8 +43,6 @@
       ".home-event__visual",
       ".home-memory__grid figure",
       ".button",
-      ".mobile-nav__toggle",
-      ".mobile-nav__panel a",
     ].join(","));
 
     root.classList.add("mobile-neon-enabled");
@@ -163,10 +159,11 @@
     var lagX = 0;
     var lagY = 0;
     var trailFadeTimer = 0;
+    var trail = lockup.querySelector(".neon-wordmark__cursor-trail");
 
-    each(overlays, function (overlay) {
+    function load(overlay) {
       var base = overlay.parentNode.querySelector(".neon-wordmark__interactive-base");
-      if (!base || typeof window.fetch !== "function") return;
+      if (!base || typeof window.fetch !== "function" || (lazySign && !overlay.getClientRects().length)) return;
 
       window.fetch(base.getAttribute("data-neon-src") || base.currentSrc || base.src, { credentials: "same-origin" })
         .then(function (response) {
@@ -185,7 +182,16 @@
         .catch(function () {
           overlay.setAttribute("data-interactive-ready", "false");
         });
-    });
+    }
+    if (!lazySign || !("IntersectionObserver" in window)) each(overlays, load);
+    else {
+      var near = new IntersectionObserver(function (entries) {
+        if (!entries[0].isIntersecting) return;
+        near.disconnect();
+        each(overlays, load);
+      }, { rootMargin: "300px 0px" });
+      near.observe(lockup);
+    }
 
     function keepTrailVisible() {
       if (trailFadeTimer) {
@@ -203,15 +209,21 @@
       }, delay || 520);
     }
 
-    function strike(path, delay) {
+    function strike(path, delay, again) {
       var now = window.performance.now();
       var previous = path._frequencyShiftLastStrike || 0;
-      if (now - previous < 520) return;
-      path._frequencyShiftLastStrike = now + delay;
+      if (now - previous < 520 && !again) return;
+      if (!again) path._frequencyShiftLastStrike = now + delay;
 
       window.setTimeout(function () {
+        var on = path.classList.contains("is-proximity-flicker");
         path.classList.remove("is-proximity-flicker");
-        path.getBoundingClientRect();
+        if (lazySign && on) return requestAnimationFrame(function () {
+          requestAnimationFrame(function () {
+            strike(path, 0, 1);
+          });
+        });
+        if (!lazySign) path.getBoundingClientRect();
         path.classList.add("is-proximity-flicker");
         window.setTimeout(function () {
           path.classList.remove("is-proximity-flicker");
@@ -221,6 +233,7 @@
 
     function updateInteraction() {
       frame = 0;
+      if (lockup.closest(".has-laser")) return;
       var rect = lockup.getBoundingClientRect();
       var influence = window.innerWidth <= 760
         ? 112
@@ -240,8 +253,11 @@
 
       lagX += (pointerX - rect.left - lagX) * 0.38;
       lagY += (pointerY - rect.top - lagY) * 0.38;
-      lockup.style.setProperty("--neon-cursor-x", lagX + "px");
-      lockup.style.setProperty("--neon-cursor-y", lagY + "px");
+      if (lazySign && trail) trail.style.translate = lagX + "px " + lagY + "px";
+      else {
+        lockup.style.setProperty("--neon-cursor-x", lagX + "px");
+        lockup.style.setProperty("--neon-cursor-y", lagY + "px");
+      }
       keepTrailVisible();
 
       var nearby = [];
@@ -268,7 +284,8 @@
       });
     }
 
-    window.addEventListener("pointermove", function (event) {
+    window.addEventListener("pointermove", function move(event) {
+      if (!lockup.isConnected) return window.removeEventListener("pointermove", move);
       if (event.pointerType && event.pointerType !== "mouse") return;
       pointerX = event.clientX;
       pointerY = event.clientY;
@@ -289,37 +306,6 @@
   function requestHeaderUpdate() {
     if (scrollFrame) return;
     scrollFrame = window.requestAnimationFrame(updateHeader);
-  }
-
-  function setMenu(open, restoreFocus) {
-    if (!mobileNav || !menuButton || !menuPanel) return;
-    menuOpen = open;
-
-    if (open) {
-      mobileNav.classList.add("is-open");
-      if (header) header.classList.add("is-menu-open");
-      body.classList.add("nav-open");
-    } else {
-      mobileNav.classList.remove("is-open");
-      if (header) header.classList.remove("is-menu-open");
-      body.classList.remove("nav-open");
-    }
-
-    menuButton.textContent = open ? "Close" : "Menu";
-    menuButton.setAttribute("aria-expanded", open ? "true" : "false");
-    menuPanel.setAttribute("aria-hidden", open ? "false" : "true");
-    if (menuBackdrop) {
-      menuBackdrop.setAttribute("aria-hidden", open ? "false" : "true");
-    }
-    each(menuLinks, function (link) {
-      link.setAttribute("tabindex", open ? "0" : "-1");
-    });
-
-    if (!open && restoreFocus) {
-      window.setTimeout(function () {
-        menuButton.focus();
-      }, 0);
-    }
   }
 
   function prefetchLink(link) {
@@ -359,7 +345,7 @@
     if (!matches("(hover: hover) and (pointer: fine)")) return;
     var cursor = document.createElement("div");
     var hovered = null;
-    var strikeTimer = 0;
+    var shown = false;
     cursor.className = "neon-cursor";
     cursor.setAttribute("aria-hidden", "true");
     cursor.innerHTML = ["ambient", "bloom", "core", "face"].map(function (layer) {
@@ -371,23 +357,21 @@
       root.classList.remove("has-neon-cursor");
       cursor.classList.remove("is-visible", "is-hovering", "is-pressed");
       hovered = null;
+      shown = false;
     }
 
     window.addEventListener("pointermove", function (event) {
       if (event.pointerType !== "mouse") return hide();
       cursor.style.transform = "translate3d(" + event.clientX + "px, " + event.clientY + "px, 0)";
-      root.classList.add("has-neon-cursor");
-      cursor.classList.add("is-visible", "is-igniting");
+      if (!shown) {
+        shown = true;
+        root.classList.add("has-neon-cursor");
+        cursor.classList.add("is-visible", "is-igniting");
+      }
       var target = event.target.closest ? event.target.closest('a, button, summary, label, video, [role="button"]') : null;
       if (target === hovered) return;
       hovered = target;
       cursor.classList.toggle("is-hovering", !!target);
-      if (!target) return;
-      window.clearTimeout(strikeTimer);
-      cursor.classList.remove("is-striking");
-      void cursor.offsetWidth;
-      cursor.classList.add("is-striking");
-      strikeTimer = window.setTimeout(function () { cursor.classList.remove("is-striking"); }, 820);
     }, { passive: true });
     window.addEventListener("pointerdown", function (event) {
       if (event.pointerType === "mouse") cursor.classList.add("is-pressed");
@@ -406,25 +390,6 @@
   updateHeader();
   window.addEventListener("scroll", requestHeaderUpdate, { passive: true });
 
-  if (menuButton) {
-    menuButton.addEventListener("click", function () {
-      setMenu(!menuOpen, false);
-    });
-  }
-  if (menuBackdrop) {
-    menuBackdrop.addEventListener("click", function () {
-      setMenu(false, true);
-    });
-  }
-  each(menuLinks, function (link) {
-    link.addEventListener("click", function () {
-      setMenu(false, false);
-    });
-  });
-  document.addEventListener("keydown", function (event) {
-    if (event.key === "Escape" && menuOpen) setMenu(false, true);
-  });
-
   // Warm the small HTML documents without replacing native link behavior.
   // A failed prefetch is harmless; the browser still follows the anchor.
   var internalLinks = document.querySelectorAll('a[href^="/"]');
@@ -432,9 +397,15 @@
     link.addEventListener("mouseenter", function () { prefetchLink(link); });
     link.addEventListener("focus", function () { prefetchLink(link); });
   });
+  // (where the room runs, its travel gets the pages beside this one ready itself, after the launch)
   window.setTimeout(function () {
-    each(document.querySelectorAll(".site-nav a, .mobile-nav__panel a"), prefetchLink);
+    if (root.classList.contains("room-hosted")) return;
+    each(document.querySelectorAll(".site-nav a"), prefetchLink);
   }, 900);
 
   root.classList.add("nav-enhanced");
+  // trial switches (?try=name,name or ?try=all): html.try-<name>, for changes judged side by side before they are kept
+  each(tries, function (n) {
+    if (n) root.classList.add("try-" + n);
+  });
 })();

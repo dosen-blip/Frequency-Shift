@@ -349,7 +349,14 @@ export const ROOMS = Object.fromEntries(
   ]),
 ) as Record<RoomName, Room>;
 
-/** the room's neon as a sign's layout, `width` by `height` in the page's own pixels */
-export function roomLayout(room: Room, width: number, height: number): SignLayout {
-  return { width, height, monogram: false, parts: [{ x: 0, y: 0, w: width, h: height, draw: room.art }] };
+/** the room's neon as a sign's layout, `width` by `height` in the page's own pixels; `unseen`: see neonUnseen */
+export function roomLayout(room: Room, width: number, height: number, unseen = false): SignLayout {
+  return { width, height, monogram: false, unseen, parts: [{ x: 0, y: 0, w: width, h: height, draw: room.art }] };
+}
+
+/** whether a page hangs its room's neon where it is never seen: above the top of the screen (its band marked
+ * data-sign="hidden", see components/room-stage.tsx), or behind something hung in front of it (the Events page's
+ * disc, behind the mirror ball). Only its light shows. */
+export function neonUnseen(page: ParentNode, room: Room): boolean {
+  return !!room.fixture || page.querySelector(".room-band")?.getAttribute("data-sign") === "hidden";
 }

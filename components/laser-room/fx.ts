@@ -1,6 +1,51 @@
 import * as THREE from "three";
 import { FullScreenQuad, Pass } from "three/addons/postprocessing/Pass.js";
-import { ATMOS_FRAG, FS_VERT, LASER_FRAG, RAYS_FRAG, SMOKE_FRAG } from "./shaders";
+import { ATMOS_FRAG, BLOOM_BRIGHT_FRAG, BLOOM_DOWN_FRAG, BLOOM_FINAL_FRAG, BLOOM_UP_FRAG, FS_VERT, LASER_FRAG, RAYS_FRAG, SMOKE_FRAG } from "./shaders";
+import { tried } from "./try";
+
+/**
+ * On trial: a target that keeps no alpha holds three floats in 32 bits (R11F_G11F_B10F) instead of four half floats
+ * in 64, half the memory and half the reading and writing; ?try=room-rt for all of them (the frame's own included),
+ * ?try=room-rt-side only for the ones on the side (`side`: the bloom's, the sign's light for the rays, the rays).
+ * Only where the browser can draw into it (EXT_color_buffer_float, which half floats need as well). The GPU rounds
+ * a value it stores this way down, never up, by up to 1/64 of it (1/32 for blue): a frame that is stored three or
+ * four times on its way through the passes comes out a few percent darker, bluest first.
+ */
+export function isLean(renderer: THREE.WebGLRenderer, side = false) {
+  return (tried("room-rt") || (side && tried("room-rt-side"))) && renderer.extensions.has("EXT_color_buffer_float");
+}
+// What a pass that draws into such a target lifts its colour by (LEAN_OUT, see shaders.ts), half the step the GPU
+// rounds down by, so that the rounding comes out even. Where a pass adds to the frame, only the frame's own part of
+// the sum is lifted (through the blend's factor for it): lifting both came out brighter than before, measured.
+export const LEAN_LIFT = [1 + 1 / 128, 1 + 1 / 128, 1 + 1 / 64] as const;
+export const leanOut = (on: boolean): Record<string, number> => (on ? { LEAN_OUT: 1 } : {});
+export function leanTarget(t: THREE.WebGLRenderTarget, renderer: THREE.WebGLRenderer, side = false) {
+  if (!isLean(renderer, side)) return t;
+  t.texture.format = THREE.RGBFormat;
+  t.texture.type = THREE.UnsignedInt101111Type;
+  return t;
+}
+
+/**
+ * The trials of shortcuts in the room's shaders, each a switch of its own (see scene.ts for the list): those that
+ * leave every pixel as it was share room-exact; those that change a little each have their own.
+ */
+export const shaderTrials = (): Record<string, number> => ({
+  ...(tried("room-exact") ? { ROOM_EXACT: 1 } : {}),
+  ...(tried("room-reflect-cut") ? { ROOM_REFLECT_CUT: 1 } : {}),
+  ...(tried("room-smoke-shadow") ? { SMOKE_SHADOW_CHEAP: 1 } : {}),
+  ...(tried("room-grade") ? { ROOM_GRADE: 1 } : {}),
+});
+
+/** On trial (?try=room-mediump): the colour-only passes in medium precision (their screen positions stay high) */
+const mediump = (m: THREE.ShaderMaterial) => {
+  if (tried("room-mediump")) {
+    m.precision = "mediump";
+    m.defines = { ...m.defines, POST_MEDIUMP: 1 };
+  }
+  return m;
+};
+export { mediump as postPrecision };
 
 const hash = (x: number) => {
   const s = Math.sin(x * 127.1) * 43758.5453;
@@ -92,12 +137,14 @@ export class AtmospherePass extends Pass {
     steps,
     noise,
     smokeShift = 0,
+    renderer,
   }: {
     taps: number;
     hazeCount: number;
     steps: number;
     noise: THREE.Data3DTexture;
     smokeShift?: number;
+    renderer: THREE.WebGLRenderer;
   }) {
     super();
     this.smokeShift = smokeShift;
@@ -138,16 +185,18 @@ export class AtmospherePass extends Pass {
       uFogSigma: { value: 1.6 },
       uSteps: { value: steps },
       uTaps: { value: taps },
+      uSignSeen: { value: 1 },
     };
+    const trials = shaderTrials();
     this.quad = new FullScreenQuad(
-      new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: FS_VERT, fragmentShader: ATMOS_FRAG }),
+      mediump(new THREE.ShaderMaterial({ uniforms: this.uniforms, defines: { ...trials, ...leanOut(isLean(renderer)) }, vertexShader: FS_VERT, fragmentShader: ATMOS_FRAG })),
     );
     this.raysQuad = new FullScreenQuad(
       new THREE.ShaderMaterial({
         uniforms: this.uniforms,
         vertexShader: FS_VERT,
         fragmentShader: RAYS_FRAG,
-        defines: { TAPS: taps },
+        defines: { TAPS: taps, ...leanOut(isLean(renderer, true)) },
       }),
     );
     this.smokeQuad = new FullScreenQuad(
@@ -155,7 +204,7 @@ export class AtmospherePass extends Pass {
         uniforms: this.uniforms,
         vertexShader: FS_VERT,
         fragmentShader: SMOKE_FRAG,
-        defines: { NHAZE: hazeCount, STEPS: steps, VOL_Z: "7.0" },
+        defines: { NHAZE: hazeCount, STEPS: steps, VOL_Z: "7.0", ...trials },
       }),
     );
   }
@@ -197,6 +246,7 @@ export class AtmospherePass extends Pass {
     readBuffer: THREE.WebGLRenderTarget,
   ) {
     const band = this.band;
+    this.uniforms.uSignSeen.value = this.signInView ? 1 : 0;
     if (band) {
       const k = 1 << this.smokeShift;
       const y0 = Math.max(0, Math.floor(band.y0 / k) - 2);
@@ -243,7 +293,7 @@ export class LaserPass extends Pass {
   readonly uniforms: Record<string, THREE.IUniform>;
   private readonly quad: FullScreenQuad;
 
-  constructor({ maxBeams, maxSheets, maxCards, noise, surface }: { maxBeams: number; maxSheets: number; maxCards: number; noise: THREE.Data3DTexture; surface: THREE.Texture }) {
+  constructor({ maxBeams, maxSheets, maxCards, noise, surface, renderer }: { maxBeams: number; maxSheets: number; maxCards: number; noise: THREE.Data3DTexture; surface: THREE.Texture; renderer: THREE.WebGLRenderer }) {
     super();
     this.uniforms = {
       tDiffuse: { value: null },
@@ -290,7 +340,7 @@ export class LaserPass extends Pass {
         uniforms: this.uniforms,
         vertexShader: FS_VERT,
         fragmentShader: LASER_FRAG,
-        defines: { MAXB: maxBeams, MAXSHEETS: maxSheets, MAXCARDS: maxCards },
+        defines: { MAXB: maxBeams, MAXSHEETS: maxSheets, MAXCARDS: maxCards, ...shaderTrials(), ...leanOut(isLean(renderer)) },
       }),
     );
   }
@@ -311,6 +361,127 @@ export class LaserPass extends Pass {
 
   dispose() {
     (this.quad.material as THREE.Material).dispose();
+    this.quad.dispose();
+  }
+}
+
+/**
+ * On trial (?try=room-bloom): the bloom as a chain of ever smaller copies of the frame's bright parts, each made from
+ * the one before, then summed back up the chain (a dual filter, after Kawase and Jimenez), in place of three's
+ * UnrealBloomPass. Eight small targets instead of eleven, ten fewer full clears, and about a third of the texture
+ * reads: the costly part of the old one is two wide blurs at half the frame's size, here a four-tap step.
+ *
+ * Tuned to the old glow, not to look like a new one: the bright parts are picked out exactly as before (the same
+ * threshold on a half-size copy), and each level's share (WEIGHTS) was fitted so that the glow round a stroke falls
+ * off as the old one's did, within a few percent from the stroke's edge out to 500 pixels of the frame, with the
+ * same light in it all told. It needs eight levels (down to a 256th of the frame), not five: the old glow's widest
+ * part spreads about 250 pixels, and five levels of this filter only reach about half that.
+ */
+const BLOOM_LEVELS = 8;
+// each level's share of the glow, finest first (fitted to UnrealBloomPass at strength .42, radius .82: see above)
+const BLOOM_WEIGHTS = [0, 0.2767, 0.3081, 0.4659, 0.4945, 0.5916, 0.7505, 0.7792];
+// the steps up into the finest levels take four taps; the rest (tiny targets) a nine-tap tent
+const BLOOM_NEAR = 2;
+export class DualBloomPass extends Pass {
+  readonly mips: THREE.WebGLRenderTarget[];
+  threshold: number;
+  private readonly quad = new FullScreenQuad();
+  private readonly bright: THREE.ShaderMaterial;
+  private readonly down: THREE.ShaderMaterial;
+  private readonly upNear: THREE.ShaderMaterial;
+  private readonly upWide: THREE.ShaderMaterial;
+  private readonly final: THREE.ShaderMaterial;
+
+  constructor({ threshold, renderer }: { threshold: number; renderer: THREE.WebGLRenderer }) {
+    super();
+    this.needsSwap = false;
+    this.threshold = threshold;
+    this.mips = Array.from({ length: BLOOM_LEVELS }, () => leanTarget(new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false }), renderer, true));
+    const own = isLean(renderer, true);
+    const frame = isLean(renderer);
+    const make = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>, defines: Record<string, number> = {}, lean = own) =>
+      mediump(new THREE.ShaderMaterial({ uniforms, defines: { ...defines, ...leanOut(lean) }, vertexShader: FS_VERT, fragmentShader, depthTest: false, depthWrite: false }));
+    this.bright = make(BLOOM_BRIGHT_FRAG, { tDiffuse: { value: null }, uThreshold: { value: threshold } });
+    this.down = make(BLOOM_DOWN_FRAG, { tDiffuse: { value: null }, uTexel: { value: new THREE.Vector2() } });
+    // (the steps up, and the last over the frame, are blends: lifting what they add came out brighter than it was,
+    // measured, so they are left as they are: see LEAN_LIFT)
+    const up = (near: boolean) => {
+      const m = make(BLOOM_UP_FRAG, { tDiffuse: { value: null }, uTexel: { value: new THREE.Vector2() }, uGain: { value: 1 } }, near ? { NEAR: 1 } : {}, false);
+      // added to what the level holds (its own copy, made on the way down), which counts for its share
+      m.blending = THREE.CustomBlending;
+      m.blendEquation = THREE.AddEquation;
+      m.blendSrc = THREE.OneFactor;
+      m.blendDst = THREE.ConstantColorFactor;
+      return m;
+    };
+    this.upNear = up(true);
+    this.upWide = up(false);
+    this.final = make(BLOOM_FINAL_FRAG, { tDiffuse: { value: null } }, {}, false);
+    this.final.blending = THREE.CustomBlending;
+    this.final.blendSrc = THREE.OneFactor;
+    // (the frame's own part of the sum lifted with the glow's, when the frame rounds down: see LEAN_LIFT)
+    this.final.blendDst = frame ? THREE.ConstantColorFactor : THREE.OneFactor;
+    this.final.blendColor.setRGB(...LEAN_LIFT);
+  }
+
+  setSize(width: number, height: number) {
+    let w = Math.round(width / 2);
+    let h = Math.round(height / 2);
+    for (const m of this.mips) {
+      m.setSize(Math.max(1, w), Math.max(1, h));
+      w = Math.round(w / 2);
+      h = Math.round(h / 2);
+    }
+  }
+
+  render(renderer: THREE.WebGLRenderer, _write: THREE.WebGLRenderTarget, read: THREE.WebGLRenderTarget) {
+    const auto = renderer.autoClear;
+    // every step covers its whole target, or adds to what is there: nothing to clear
+    renderer.autoClear = false;
+    const q = this.quad;
+    const texel = (m: THREE.WebGLRenderTarget, u: THREE.IUniform) => (u.value as THREE.Vector2).set(1 / m.width, 1 / m.height);
+    // the bright parts, at half size
+    this.bright.uniforms.tDiffuse.value = read.texture;
+    this.bright.uniforms.uThreshold.value = this.threshold;
+    q.material = this.bright;
+    renderer.setRenderTarget(this.mips[0]);
+    q.render(renderer);
+    // down the chain
+    q.material = this.down;
+    for (let i = 1; i < this.mips.length; i++) {
+      this.down.uniforms.tDiffuse.value = this.mips[i - 1].texture;
+      texel(this.mips[i - 1], this.down.uniforms.uTexel);
+      renderer.setRenderTarget(this.mips[i]);
+      q.render(renderer);
+    }
+    // and back up it: each level becomes its own share of itself plus everything coarser
+    const last = this.mips.length - 1;
+    for (let i = last - 1; i >= 0; i--) {
+      const m = i < BLOOM_NEAR ? this.upNear : this.upWide;
+      m.uniforms.tDiffuse.value = this.mips[i + 1].texture;
+      texel(this.mips[i + 1], m.uniforms.uTexel);
+      // (the coarsest level is read as it was made: its share goes in on its way up)
+      m.uniforms.uGain.value = i === last - 1 ? BLOOM_WEIGHTS[last] : 1;
+      m.blendColor.setRGB(BLOOM_WEIGHTS[i], BLOOM_WEIGHTS[i], BLOOM_WEIGHTS[i]);
+      q.material = m;
+      renderer.setRenderTarget(this.mips[i]);
+      q.render(renderer);
+    }
+    // over the frame
+    this.final.uniforms.tDiffuse.value = this.mips[0].texture;
+    q.material = this.final;
+    renderer.setRenderTarget(read);
+    q.render(renderer);
+    renderer.autoClear = auto;
+  }
+
+  materials(): THREE.Material[] {
+    return [this.bright, this.down, this.upNear, this.upWide, this.final];
+  }
+
+  dispose() {
+    for (const m of this.mips) m.dispose();
+    for (const m of this.materials()) m.dispose();
     this.quad.dispose();
   }
 }

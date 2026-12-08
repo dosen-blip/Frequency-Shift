@@ -1,5 +1,5 @@
 import type * as THREE from "three";
-import type { Fixture, FixturePlace, FixtureRoom, FixtureWorld } from "./scene";
+import type { Fixture, FixturePlace, FixtureRoom, FixtureThree, FixtureWorld } from "./scene";
 import type { Beam, Vec3 } from "./show";
 
 // The Events page's sign: a real mirror ball, hung in the laser room in front of the wall where every other page has
@@ -38,6 +38,38 @@ import type { Beam, Vec3 } from "./show";
 //    where the page has nothing of its own under the pointer (no link, no button, no text box): it never takes a
 //    click from the page. It is decoration: the band it hangs in is hidden from screen readers, and it takes no
 //    focus. With reduced motion it holds still until it is turned by hand (the room itself isn't shown then).
+//
+// Trials, for judging what each costs in looks against what it saves (?try=name,name or ?try=all; off, the ball is
+// exactly as above). The address is read here rather than through try.ts, so this stays a file with no imports.
+//  - ball-exact: the same picture for less work. The ball's turn is worked out once a frame, as one matrix, for the
+//    shaders and for finding its flashing tiles and the tiles a laser lands on (those measured in the ball's own
+//    space, the back half of it passed over first); the rod's soft fringe isn't shaded where it is empty; the spots a
+//    laser's rays throw are only drawn while one is on the ball; the glow's empty corners skip the glare.
+//  - ball-core: the dark ball under the tiles is one flat colour, so it gets a shader of its own that only gives that,
+//    and is drawn after the tiles, so that what the tiles cover of it is never shaded.
+//  - ball-hot: what a tile sees of the hot lights is looked up among the few listed near where it looks (the same
+//    lists that find its flashes), not in all 96 of them.
+//  - ball-tiles: the tiles have no back (it faces into the ball and is never seen), and a tile turned well away from
+//    the eye (some seventeen degrees past the ball's outline, so all of it is hidden behind the ball) skips the room.
+//  - ball-edges: a tile's thin glass edge (a fifth as bright as its face, a sliver wide) sees the club's air, the
+//    floor, the wall and the pin spots, but not the small and hot lights or the beams.
+//  - ball-rays: a laser's strike splits fewer rays: the room's other colour off the four brightest (on a phone, off the
+//    brightest), the white off one.
+//  - ball-stop: a laser's rays end where they have left the screen and their glow with them, not 40 units on.
+//  - ball-reach and ball-near are the room's (scene.ts, binBeams), for the strike's rays above all: a dim beam is
+//    looked for less far round it, and a beam running on past the eye no longer marks the whole screen.
+const TRY = new URLSearchParams(location.search).get("try")?.split(",") ?? [];
+const tried = (n: string) => TRY.includes(n) || TRY.includes("all");
+const EXACT = tried("ball-exact");
+const CORE_ONLY = tried("ball-core");
+const HOT_NEAR = tried("ball-hot");
+const OPEN = tried("ball-tiles");
+const EDGES = tried("ball-edges");
+const RAYS = tried("ball-rays");
+const STOP = tried("ball-stop");
+// (around what a tile's glass edge doesn't see, with ball-edges)
+const E0 = EDGES ? "\n#ifndef EDGE\n" : "";
+const E1 = EDGES ? "\n#endif\n" : "";
 
 /** the tile grid: rings of tiles from pole to pole */
 const RINGS = 26;
@@ -78,6 +110,9 @@ const SPOT_SPREAD = 0.014;
 const GLINTS = 12;
 /** the brightest of the club's small lights (heads pointing this way, a strobe's lens): few, white-hot in a tile */
 const HOT = 96;
+/** the hot lights by direction: a grid of cells over the directions round the ball (see hotNear) */
+const HOT_LAT = 10;
+const HOT_LON = 20;
 /** the room's beams the ball reflects, at most (the first of them: the show's own, before the page's rigs) */
 const BEAMS = 16;
 /** how bright the ball is drawn, and how much it glows round its outline */
@@ -131,7 +166,7 @@ function seeded(seed: number) {
  * different places sit at different angles in their own plane), then set askew by up to about two and a half degrees
  * either way and turned up to about eight and a half in its own plane. (Seeded, so the ball is the same on every visit.)
  */
-function makeTiles(T: typeof THREE): Tiles {
+function makeTiles(T: FixtureThree): Tiles {
   const rand = seeded(1404);
   const counts = Array.from({ length: RINGS }, (_, i) => Math.max(4, Math.round((Math.PI * 2 * Math.cos(-Math.PI / 2 + STEP * (i + 0.5))) / STEP)));
   const count = counts.reduce((a, b) => a + b, 0);
@@ -206,7 +241,7 @@ uniform mat3 uSwing;   // the shaft's lean on its swinging chain (ball's own axe
 uniform mat3 uWob;     // the grid's tilt off the shaft
 vec3 rotY(vec3 v, float a){ float c = cos(a), s = sin(a); return vec3(v.x * c + v.z * s, v.y, -v.x * s + v.z * c); }
 // the ball's own axes, turned by phi on its shaft, to the world and back
-vec3 toWorld(vec3 l, float phi){ return uSwing * rotY(uWob * l, phi); }
+${EXACT ? "uniform mat3 uBall;\nvec3 toWorld(vec3 l, float phi){ return uBall * l; }" : "vec3 toWorld(vec3 l, float phi){ return uSwing * rotY(uWob * l, phi); }"}
 vec3 toBall(vec3 w, float phi){ return transpose(uWob) * rotY(transpose(uSwing) * w, -phi); }
 // the pin spots are narrower than the ball: each lights a patch of it (its beam, uLampR wide, aimed at uAim)
 uniform vec3 uAim;
@@ -218,32 +253,25 @@ float lampOn(vec3 P, vec3 lamp){
 }
 `;
 
-// What a mirror on the ball sees: the room round it. Used by the tiles, the cap and the rod.
-const ENV = /* glsl */ `
-uniform vec3 uC;
-uniform float uR;
-uniform vec3 uLampP[2];
-uniform vec3 uLampC[2];
-uniform vec3 uAirA, uAirB;      // the room's air either side, lit by its lasers
-uniform vec3 uSilver;           // the room's own dim light on everything, as a mirror shows it: silver
-uniform sampler2D uHot;         // the hot lights: a row of direction and size (radians), a row of colour at strength
-uniform vec3 uHalo;             // the light on the wall behind the ball
-uniform float uWallZ, uFloorY, uExposure;
-uniform int uBeamN;             // the room's beams (the first few, copied over each frame of the room)
-uniform vec4 uBeamO[${BEAMS}];
-uniform vec4 uBeamD[${BEAMS}];
-uniform vec4 uBeamC[${BEAMS}];
-
-vec3 hash3(vec2 p){
-  vec3 q = vec3(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)), dot(p, vec2(419.2, 371.9)));
-  return fract(sin(q) * 43758.5453);
+const NEUTRAL = /* glsl */ `// the room's own tone mapping (Khronos neutral), so the ball lands in the frame as the room does
+vec3 neutral(vec3 c){
+  float x = min(c.r, min(c.g, c.b));
+  c -= x < .08 ? x - 6.25 * x * x : .04;
+  float peak = max(c.r, max(c.g, c.b));
+  if (peak < .76) return c;
+  float np = 1. - .0576 / (peak - .52);
+  c *= np / peak;
+  return mix(c, vec3(np), 1. - 1. / (.15 * (peak - np) + 1.));
 }
+`;
+
 // The small lights round a club (heads on the truss, the bar, an exit sign, the rigs' own lenses, phones): a layer
 // of cells over the directions round the ball, nx across by ny high, a light in some of them, most overhead and
 // along the walls and none down on the floor; white, pink, cyan, a few violet. A tile turned to one shows it whole,
 // so as the ball turns they come and go tile by tile: its sparkle. (A light sits well inside its cell, so the four
 // cells nearest the direction are all that can show one.)
-vec3 points(vec3 r, float nx, float ny, float size, float bright, float keep, float seed){
+// (Its words are out here rather than in the shader's text, as are a few others below, so the module stays small.)
+const POINTS = /* glsl */ `vec3 points(vec3 r, float nx, float ny, float size, float bright, float keep, float seed){
   float lat = asin(clamp(r.y, -1., 1.));
   float lon = atan(r.x, r.z);
   vec2 cell = floor(vec2(lon / TAU * nx, (lat / PI + .5) * ny) - .5);
@@ -266,7 +294,36 @@ vec3 points(vec3 r, float nx, float ny, float size, float bright, float keep, fl
   }
   return c;
 }
-// billows in the haze: where it is lit and where it isn't, across the room's directions
+`;
+
+// What a mirror on the ball sees: the room round it. Used by the tiles, the cap and the rod.
+//
+// The pin spots, where their beams fall on the ball: the lamp itself, white-hot (a tile that sends it into the eye
+// flashes), the glare of its lens round it, and the haze its beam lights on the way, which a good many tiles of the
+// patch it lights catch at any moment, each a little differently: the patch twinkles.
+//
+// The room's beams: the nearest the ray passes each one, against how wide it looks (seen from the ball's middle, so
+// a tile shows a beam whole or not at all, as a small flat mirror does, not a line running across its neighbours).
+const ENV = /* glsl */ `
+uniform vec3 uC;
+uniform float uR;
+uniform vec3 uLampP[2];
+uniform vec3 uLampC[2];
+uniform vec3 uAirA, uAirB;      // the room's air either side, lit by its lasers
+uniform vec3 uSilver;           // the room's own dim light on everything, as a mirror shows it: silver
+uniform sampler2D uHot;         // the hot lights: a row of direction and size (radians), a row of colour at strength
+uniform vec3 uHalo;             // the light on the wall behind the ball
+uniform float uWallZ, uFloorY, uExposure;
+uniform int uBeamN;             // the room's beams (the first few, copied over each frame of the room)
+uniform vec4 uBeamO[${BEAMS}];
+uniform vec4 uBeamD[${BEAMS}];
+uniform vec4 uBeamC[${BEAMS}];
+
+vec3 hash3(vec2 p){
+  vec3 q = vec3(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)), dot(p, vec2(419.2, 371.9)));
+  return fract(sin(q) * 43758.5453);
+}
+${POINTS}// billows in the haze: where it is lit and where it isn't, across the room's directions
 float billows(vec3 r){
   return .5 + .5 * sin(r.x * 6.7 + sin(r.y * 4.9 + r.z * 2.3) * 1.8) * sin(r.z * 5.9 - r.y * 3.7 + 1.3 + sin(r.x * 3.1));
 }
@@ -294,13 +351,20 @@ vec3 air(vec3 r){
 vec3 environment(vec3 P, vec3 r){
   // (below the horizon, the wet floor mirrors the room above it: the same room, looked at upside down)
   vec3 ra = vec3(r.x, abs(r.y), r.z);
-  vec3 c = air(ra) + points(ra, 44., 22., .016, 2.6, .58, 0.) + points(ra, 96., 48., .008, 1.5, .5, 17.);
-  for (int i = 0; i < ${HOT}; i++){
+  vec3 c = air(ra)${E0} + points(ra, 44., 22., .016, 2.6, .58, 0.) + points(ra, 96., 48., .008, 1.5, .5, 17.)${E1};${E0}
+${HOT_NEAR ? `  int row = int(clamp(floor((asin(clamp(ra.y, -1., 1.)) / PI + .5) * ${HOT_LAT}.), 0., ${HOT_LAT - 1}.)) * ${HOT_LON} + int(mod(floor((atan(ra.x, ra.z) / TAU + .5) * ${HOT_LON}.), ${HOT_LON}.));
+  for (int i = 0; i < HOT_N; i++){
+    vec4 h = texelFetch(uHot, ivec2(i * 2, row), 0);
+    if (h.w <= 0.) break;
+    float k = dot(ra, h.xyz);
+    if (k < .995) continue;
+    c += texelFetch(uHot, ivec2(i * 2 + 1, row), 0).rgb * exp(-2. * (1. - k) / (h.w * h.w));
+  }` : `  for (int i = 0; i < ${HOT}; i++){
     vec4 h = texelFetch(uHot, ivec2(i, 0), 0);
     float k = dot(ra, h.xyz);
     if (k < .995) continue;
     c += texelFetch(uHot, ivec2(i, 1), 0).rgb * exp(-2. * (1. - k) / (h.w * h.w));
-  }
+  }`}${E1}
   // the wet floor: darker than what it mirrors, under the bank of haze lying on it in the room's colours
   if (r.y < 0.){
     float t = (uFloorY - P.y) / r.y;
@@ -316,9 +380,7 @@ vec3 environment(vec3 P, vec3 r){
     vec3 wall = uHalo * (exp(-d * d * .18) * .9 + exp(-d * .5) * .25) + uSilver * .35 * billows(r * 2.3) + vec3(.008, .008, .014);
     c = mix(c, wall, smoothstep(0., -.12, r.z));
   }
-  // The pin spots, where their beams fall on the ball: the lamp itself, white-hot (a tile that sends it into the eye
-  // flashes), the glare of its lens round it, and the haze its beam lights on the way, which a good many tiles of
-  // the patch it lights catch at any moment, each a little differently: the patch twinkles.
+  // the pin spots (see above)
   for (int i = 0; i < 2; i++){
     float a2 = 2. * max(0., 1. - dot(r, normalize(uLampP[i] - P)));
     float on = lampOn(P, uLampP[i]);
@@ -326,9 +388,8 @@ vec3 environment(vec3 P, vec3 r){
     vec3 deep = uLampC[i] * uLampC[i];
     c += on * (uLampC[i] * (exp(-a2 * ${(1 / (LAMP_HOT * LAMP_HOT)).toFixed(1)}) * 70. + exp(-a2 * ${(1 / (LAMP_GLARE * LAMP_GLARE)).toFixed(1)}) * 12.) + deep * exp(-a2 * ${(1 / (LAMP_HAZE * LAMP_HAZE)).toFixed(1)}) * 1.8) + uLampC[i] * exp(-a2 * 4.) * .06;
   }
-  // the room's beams: the nearest the ray passes each one, against how wide it looks (seen from the ball's middle,
-  // so a tile shows a beam whole or not at all, as a small flat mirror does, not a line running across its neighbours)
-  for (int i = 0; i < ${BEAMS}; i++){
+  // the room's beams (see above)
+${E0}  for (int i = 0; i < ${BEAMS}; i++){
     if (i >= uBeamN) break;
     vec4 O = uBeamO[i];
     vec3 D = uBeamD[i].xyz;
@@ -344,21 +405,11 @@ vec3 environment(vec3 P, vec3 r){
     float dist2 = dot(q, q);
     float core = .025 + t * .009;
     c += uBeamC[i].rgb * O.w * exp(-dist2 / (core * core)) * 1.3 * (t > 0. ? 1. : 0.);
-  }
+  }${E1}
   return c;
 }
 
-// the room's own tone mapping (Khronos neutral), so the ball lands in the frame as the room does
-vec3 neutral(vec3 c){
-  float x = min(c.r, min(c.g, c.b));
-  c -= x < .08 ? x - 6.25 * x * x : .04;
-  float peak = max(c.r, max(c.g, c.b));
-  if (peak < .76) return c;
-  float np = 1. - .0576 / (peak - .52);
-  c *= np / peak;
-  return mix(c, vec3(np), 1. - 1. / (.15 * (peak - np) + 1.));
-}
-`;
+${NEUTRAL}`;
 
 // The tiles: real boxes, placed by their instance matrices on the unit sphere, then turned with the ball. A tile is a
 // small flat mirror, so it sees nearly one direction of the room all over: what it sees is worked out at its corners
@@ -372,7 +423,9 @@ uniform vec3 uLaserD;    // the way it travels
 uniform vec4 uHitP;      // where it lands on the ball, and how wide the patch it lights is
 attribute vec4 aLook;
 varying vec3 vColor;
-void main(){
+void main(){${OPEN ? `
+  vec3 cw = toWorld(instanceMatrix[3].xyz, uPhi);
+  if (dot(cw, normalize(cameraPosition - uC - cw * uR)) < -.3){ vColor = vec3(0.); gl_Position = vec4(2., 2., 2., 1.); return; }` : ""}
   vec4 local = instanceMatrix * vec4(position, 1.);
   vec3 world = uC + toWorld(local.xyz, uPhi) * uR;
   vec3 n = normalize(toWorld(mat3(instanceMatrix) * normal, uPhi));
@@ -438,8 +491,20 @@ void main(){
 }
 `;
 
+// (ball-core: the dark ball's one colour, and nothing else)
+const CORE_FRAG = /* glsl */ `
+uniform vec3 uSilver;
+uniform float uExposure;
+${NEUTRAL}
+void main(){
+  gl_FragColor = vec4(neutral((uSilver * .025 + vec3(.005, .0045, .006)) * uExposure), 1.);
+}
+`;
+
 // The ball, from its own target, laid over the room's frame, with its glow round it and the glare of the tiles
-// flashing now: soft and round, never a star.
+// flashing now: soft and round, never a star. A laser striking the ball and the rays it sends off are the room's own
+// beams, drawn behind the ball; where they cross in front of it, they are drawn again here, over it (uSeg: each from
+// one end to the other, in pixels, its colour and its width).
 const COMPOSITE_VERT = /* glsl */ `
 uniform vec4 uQuad;      // its middle and half its size, in the screen's -1..1
 void main(){
@@ -457,9 +522,6 @@ uniform float uGlow;
 uniform int uGlintN;
 uniform vec4 uGlint[${GLINTS}];   // where (pixels), its tile's size there, how hot
 uniform vec3 uGlintC[${GLINTS}];
-// A laser striking the ball and the rays it sends off are the room's own beams, drawn behind the ball; where they
-// cross in front of it, they are drawn again here, over it (each from one end to the other, in pixels, its colour
-// and its width)
 uniform int uSegN;
 uniform vec4 uSegA[${SEGS}];
 uniform vec4 uSegC[${SEGS}];
@@ -474,7 +536,7 @@ void main(){
   vec3 tint = mix(uGlowA, uGlowB, smoothstep(-.9, .9, (p.x - uMid.x) / uMid.z));
   vec3 glow = tint * uGlow * (exp(-out_ * 7.) * .6 + exp(-out_ * 2.6) * .2) * mix(.04, 1., smoothstep(.8, .98, d));
   // the glare of the tiles flashing
-  for (int i = 0; i < ${GLINTS}; i++){
+  ${EXACT ? "if (d < uReach) " : ""}for (int i = 0; i < ${GLINTS}; i++){
     if (i >= uGlintN) break;
     vec4 g = uGlint[i];
     float q = length(p - g.xy) / g.z;
@@ -482,17 +544,20 @@ void main(){
   }
   // (nothing at all by the edge of the square: on the screen a trace of light shows)
   glow *= smoothstep(uReach, uReach * .72, d);
-  vec3 lines = vec3(0.);
-  for (int i = 0; i < ${SEGS}; i++){
-    if (i >= uSegN) break;
-    vec4 sg = uSegA[i];
-    vec2 pa = p - sg.xy;
-    vec2 ba = sg.zw - sg.xy;
-    float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-3), 0., 1.);
-    float q = length(pa - ba * h) / uSegC[i].w;
-    lines += uSegC[i].rgb * (exp(-q * q) + .12 * exp(-q * .35)) * smoothstep(0., .15, h);
+  // (only over the ball itself: elsewhere in its square they would count for nothing, so they are not worked out)
+  if (ball.a > 0.) {
+    vec3 lines = vec3(0.);
+    for (int i = 0; i < ${SEGS}; i++){
+      if (i >= uSegN) break;
+      vec4 sg = uSegA[i];
+      vec2 pa = p - sg.xy;
+      vec2 ba = sg.zw - sg.xy;
+      float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-3), 0., 1.);
+      float q = length(pa - ba * h) / uSegC[i].w;
+      lines += uSegC[i].rgb * (exp(-q * q) + .12 * exp(-q * .35)) * smoothstep(0., .15, h);
+    }
+    glow += lines * ball.a;
   }
-  glow += lines * ball.a;
   gl_FragColor = vec4(ball.rgb + glow / (1. + glow), ball.a);
   #include <colorspace_fragment>
 }
@@ -525,7 +590,7 @@ varying vec3 vSide;
 varying vec3 vWorld;
 void main(){
   float x = abs(vAcross);
-  float m = clamp((1. - x) / max(fwidth(vAcross), 1e-4) * .5 + .5, 0., 1.);
+  float m = clamp((1. - x) / max(fwidth(vAcross), 1e-4) * .5 + .5, 0., 1.);${EXACT ? "\n  if (m <= 0.) discard;" : ""}
   vec3 rd = normalize(vWorld - cameraPosition);
   float nx = clamp(vAcross, -1., 1.) * .9;
   vec3 n = normalize(vSide * nx - rd * sqrt(1. - nx * nx));
@@ -535,6 +600,9 @@ void main(){
 }
 `;
 
+// The spots the tiles throw (see the spots, in mirrorBall). A spot's size is the tile's own, opened up by the pin
+// spot's size over the distance, and stretched where it lands at a slant (a laser hardly spreads at all: its spots
+// stay the size of the tile that sent them).
 const SPOT_VERT = /* glsl */ `
 ${COMMON}
 uniform float uPhi;
@@ -582,8 +650,7 @@ void main(){
   // (and only on this page's bay of the wall: gone before the next page's, a screen along)
   reach *= 1. - smoothstep(uBayHalf * .6, uBayHalf * .92, abs(H.x - uC.x));
   if (reach <= 0.) return;
-  // its size: the tile's own, opened up by the pin spot's size over the distance; stretched where it lands at a slant
-  // (a laser hardly spreads at all: its spots stay the size of the tile that sent them)
+  // its size (see above)
   float across = uTileW * .85 + t * (laser ? uSpread * .25 : uSpread);
   float slant = max(abs(dot(R, N)), .22);
   vec3 u = normalize(R - N * dot(R, N));
@@ -615,18 +682,8 @@ export function mirrorBall(room: FixtureRoom, page: HTMLElement): Fixture {
   const reduceQuery = matchMedia("(prefers-reduced-motion: reduce)");
   const tiles = makeTiles(T);
   const hot = makeHot();
-  const hotData = new Float32Array(HOT * 2 * 4);
-  for (let i = 0; i < HOT; i++) {
-    hotData.set(hot.dir.subarray(i * 4, i * 4 + 4), i * 4);
-    hotData.set([...hot.col.subarray(i * 3, i * 3 + 3), 1], (HOT + i) * 4);
-  }
-  const hotTex = new T.DataTexture(hotData, HOT, 2, T.RGBAFormat, T.FloatType);
-  hotTex.minFilter = hotTex.magFilter = T.NearestFilter;
-  hotTex.needsUpdate = true;
   // the hot lights by direction, for finding the few near a tile's reflection quickly: each cell of a grid over the
   // directions lists the lights in it and the cells round it
-  const HOT_LAT = 10;
-  const HOT_LON = 20;
   const hotCell = (x: number, y: number, z: number) => {
     const la = Math.min(HOT_LAT - 1, Math.max(0, Math.floor(((Math.asin(Math.max(-1, Math.min(1, y))) / Math.PI + 0.5) * HOT_LAT))));
     const lo = Math.floor(((Math.atan2(x, z) / (Math.PI * 2) + 0.5) * HOT_LON)) % HOT_LON;
@@ -644,6 +701,23 @@ export function mirrorBall(room: FixtureRoom, page: HTMLElement): Fixture {
       }
     }
   }
+  // the hot lights for the shaders: a row of directions and sizes (radians) and a row of colours at strength; with
+  // ball-hot, a row for each cell of the grid instead, its lights' direction and colour side by side, then nothing
+  const defines: Record<string, number | string> = {};
+  const hotN = HOT_NEAR ? Math.max(...hotNear.map((l) => l.length)) : 0;
+  const [hotW, hotH] = HOT_NEAR ? [hotN * 2, HOT_LAT * HOT_LON] : [HOT, 2];
+  const hotData = new Float32Array(hotW * hotH * 4);
+  const putHot = (i: number, at: number) => {
+    hotData.set(hot.dir.subarray(i * 4, i * 4 + 4), at * 4);
+    hotData.set([...hot.col.subarray(i * 3, i * 3 + 3), 1], (at + (HOT_NEAR ? 1 : HOT)) * 4);
+  };
+  if (HOT_NEAR) {
+    defines.HOT_N = hotN;
+    hotNear.forEach((list, cell) => list.forEach((i, j) => putHot(i, (cell * hotN + j) * 2)));
+  } else for (let i = 0; i < HOT; i++) putHot(i, i);
+  const hotTex = new T.DataTexture(hotData, hotW, hotH, T.RGBAFormat, T.FloatType);
+  hotTex.minFilter = hotTex.magFilter = T.NearestFilter;
+  hotTex.needsUpdate = true;
 
   // where it hangs (see place): its middle at rest, its radius
   const rest = new T.Vector3();
@@ -669,6 +743,8 @@ export function mirrorBall(room: FixtureRoom, page: HTMLElement): Fixture {
     uTileW: { value: 0.1 },
     uAim: { value: new T.Vector3() },
     uLampR: { value: 1 },
+    // (ball-exact: the ball's own axes to the world now, as one matrix: see ballMatrix)
+    uBall: { value: new T.Matrix3() },
   };
   // a laser striking the ball (see Hits): for the tiles it lights and the spots its rays throw
   const laserU = {
@@ -690,13 +766,20 @@ export function mirrorBall(room: FixtureRoom, page: HTMLElement): Fixture {
     uBeamD: { value: Array.from({ length: BEAMS }, () => new T.Vector4()) },
     uBeamC: { value: Array.from({ length: BEAMS }, () => new T.Vector4()) },
   };
-  const defines = {};
 
   // the ball itself, drawn into a target of its own (see drawBall)
   const ballScene = new T.Scene();
   const tileU = { ...envU, ...laserU, uWeight: { value: 1 } };
-  const tileGeo = new T.BoxGeometry(STEP * TILE, STEP * TILE, THICK);
-  tileGeo.setAttribute("aLook", new T.InstancedBufferAttribute(tiles.look, 4));
+  const aLook = new T.InstancedBufferAttribute(tiles.look, 4);
+  // a tile, or (ball-tiles, ball-edges) only some of its faces: the box's are +x, -x, +y, -y, then its face (+z) and
+  // its back (-z), six corners each
+  const tileBox = (faces?: number[]) => {
+    const g = new T.BoxGeometry(STEP * TILE, STEP * TILE, THICK);
+    g.setAttribute("aLook", aLook);
+    if (faces) g.setIndex(faces.flatMap((f) => Array.from(g.index!.array.slice(f * 6, f * 6 + 6))));
+    return g;
+  };
+  const tileGeo = tileBox(EDGES ? [4] : OPEN ? [0, 1, 2, 3, 4] : undefined);
   // (premultiplied: added up a share at a time when it is drawn several times over, see drawBall)
   const tileMat = new T.ShaderMaterial({ uniforms: tileU, defines, vertexShader: TILE_VERT, fragmentShader: TILE_FRAG, premultipliedAlpha: true });
   const tileMesh = new T.InstancedMesh(tileGeo, tileMat, tiles.count);
@@ -704,11 +787,23 @@ export function mirrorBall(room: FixtureRoom, page: HTMLElement): Fixture {
   tileMesh.instanceMatrix.needsUpdate = true;
   tileMesh.frustumCulled = false;
   tileMesh.renderOrder = 2;
+  // (ball-edges: the tiles' edges, drawn as tiles of their own, with what they see cut down)
+  const tileMeshes = [tileMesh];
+  const tileMats = [tileMat];
+  if (EDGES) {
+    const m = new T.InstancedMesh(tileBox(OPEN ? [0, 1, 2, 3] : [0, 1, 2, 3, 5]), new T.ShaderMaterial({ uniforms: tileU, defines: { ...defines, EDGE: "" }, vertexShader: TILE_VERT, fragmentShader: TILE_FRAG, premultipliedAlpha: true }), tiles.count);
+    m.instanceMatrix = tileMesh.instanceMatrix;
+    m.frustumCulled = false;
+    m.renderOrder = 2;
+    tileMeshes.push(m);
+    tileMats.push(m.material as THREE.ShaderMaterial);
+  }
   const coreGeo = new T.SphereGeometry(CORE, 48, 32);
-  const coreMat = new T.ShaderMaterial({ uniforms: { ...envU, uMetal: { value: 0 } }, defines, vertexShader: SOLID_VERT, fragmentShader: SOLID_FRAG });
+  const coreMat = new T.ShaderMaterial({ uniforms: { ...envU, uMetal: { value: 0 } }, defines, vertexShader: SOLID_VERT, fragmentShader: CORE_ONLY ? CORE_FRAG : SOLID_FRAG });
   const core = new T.Mesh(coreGeo, coreMat);
   core.frustumCulled = false;
-  core.renderOrder = 0;
+  // (ball-core: after the tiles, so that only what shows between them is shaded)
+  core.renderOrder = CORE_ONLY ? 3 : 0;
   // the cap the rod holds, on top of the ball, as Gabriel's
   const capGeo = new T.CylinderGeometry(0.07, 0.11, 0.12, 20);
   capGeo.translate(0, 1.02, 0);
@@ -716,7 +811,7 @@ export function mirrorBall(room: FixtureRoom, page: HTMLElement): Fixture {
   const cap = new T.Mesh(capGeo, capMat);
   cap.frustumCulled = false;
   cap.renderOrder = 1;
-  ballScene.add(core, cap, tileMesh);
+  ballScene.add(core, cap, ...tileMeshes);
 
   // laid over the room's frame: the ball from its target, its glow and glare; and the rod
   const screenScene = new T.Scene();
@@ -765,7 +860,9 @@ export function mirrorBall(room: FixtureRoom, page: HTMLElement): Fixture {
     target?.dispose();
     const tw = Math.ceil(w / 16) * 16 + 16;
     const th = Math.ceil(h / 16) * 16 + 16;
-    target = new T.WebGLRenderTarget(tw, th, { samples, type: T.UnsignedByteType, colorSpace: T.SRGBColorSpace, depthBuffer: true });
+    // (its depth is only for drawing the ball: the many samples are resolved to one colour each, never the depth, which
+    // nothing reads afterwards)
+    target = new T.WebGLRenderTarget(tw, th, { samples, type: T.UnsignedByteType, colorSpace: T.SRGBColorSpace, depthBuffer: true, resolveDepthBuffer: false });
     compU.uBall.value = target.texture;
     return target;
   }
@@ -1036,7 +1133,29 @@ export function mirrorBall(room: FixtureRoom, page: HTMLElement): Fixture {
     r.c = c;
     r.power = power;
     // (odd: the wet floor needn't mirror them)
-    out.push({ o: [o.x, o.y, o.z], d: [d.x, d.y, d.z], color: c, power, k: 1 });
+    out.push({ o: [o.x, o.y, o.z], d: [d.x, d.y, d.z], color: c, power, k: 1, stop: STOP ? leaves(o, d) : undefined });
+  }
+  // (ball-stop) How far a ray from o along d runs before it has left the screen for good: past the screen's edges
+  // widened by two fifths, and then as far again as its glow is wide there. Undefined (it runs on, as before) for one
+  // that starts outside them or never leaves.
+  const lo = new T.Vector3();
+  const ld = new T.Vector3();
+  function leaves(o: THREE.Vector3, d: THREE.Vector3) {
+    if (!lastCam) return undefined;
+    const p = lastCam.projectionMatrix.elements;
+    lo.copy(o).applyMatrix4(lastCam.matrixWorldInverse);
+    ld.copy(d).transformDirection(lastCam.matrixWorldInverse);
+    let end = Infinity;
+    // inside while 1.4 × its depth less x × px (and y × py), either way, stays above nought (the camera looks down -z)
+    for (const [x, dx] of [[lo.x * p[0], ld.x * p[0]], [lo.y * p[5], ld.y * p[5]]]) {
+      for (const k of [1, -1]) {
+        const a = -1.4 * lo.z - k * x;
+        const b = -1.4 * ld.z - k * dx;
+        if (a < 0) return undefined;
+        if (b < 0) end = Math.min(end, -a / b);
+      }
+    }
+    return end < Infinity ? end + 6 * (0.05 + 0.012 * lo.addScaledVector(ld, end).length()) : undefined;
   }
 
   // ---------------------------------------------------------------- the pointer
@@ -1051,9 +1170,10 @@ export function mirrorBall(room: FixtureRoom, page: HTMLElement): Fixture {
   const INTERACTIVE = "a, button, input, select, textarea, label, summary, video, iframe, [role='button'], [role='link'], [tabindex], [contenteditable], .dock, .site-header";
   const onBall = (e: PointerEvent) => {
     if (!ready || pxRadius <= 0 || performance.now() - drawnAt > 250) return false;
+    // (the distance first: it is cheap, and rules out nearly every move; the walk up the page only then)
+    if (Math.hypot(e.clientX - canvasAt.x - pxX, e.clientY - canvasAt.y - pxY) >= pxRadius * 0.98) return false;
     const el = e.target as Element | null;
-    if (el?.closest?.(INTERACTIVE)) return false;
-    return Math.hypot(e.clientX - canvasAt.x - pxX, e.clientY - canvasAt.y - pxY) < pxRadius * 0.98;
+    return !el?.closest?.(INTERACTIVE);
   };
   let hovering = false;
   const body = document.body;
@@ -1128,6 +1248,7 @@ export function mirrorBall(room: FixtureRoom, page: HTMLElement): Fixture {
   const ndc = new T.Vector3();
   const best: { s: number; k: number; l: number }[] = [];
   const refl = new T.Vector3();
+  const eyeL = new T.Vector3();
   const buffer = new T.Vector2();
   const clear = new T.Color();
   let span = 0;
@@ -1141,8 +1262,23 @@ export function mirrorBall(room: FixtureRoom, page: HTMLElement): Fixture {
     return rel.cross(axis).length() < radius * LAMP_BEAM * 0.86;
   }
 
-  /** the ball's own axes to the world, now (as the shaders do it: toWorld) */
+  /** (ball-exact) the ball's own axes to the world with the ball turned to `a` on its shaft, as one matrix: the shaft's
+   * lean on its chain, the turn, the grid's tilt off the shaft; and back */
+  const ballM = new T.Matrix3();
+  const ballT = new T.Matrix3();
+  const turnM = new T.Matrix3();
+  function ballMatrix(a: number) {
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    ballM.multiplyMatrices(shared.uSwing.value, turnM.set(c, 0, s, 0, 1, 0, -s, 0, c)).multiply(wob);
+    ballT.copy(ballM).transpose();
+    return ballM;
+  }
+
+  /** the ball's own axes to the world, now (as the shaders do it: toWorld; with ball-exact, by ballMatrix as it was
+   * last worked out) */
   function toWorld(out: THREE.Vector3, x: number, y: number, z: number) {
+    if (EXACT) return out.set(x, y, z).applyMatrix3(ballM);
     out.set(x, y, z).applyMatrix3(wob);
     const c = Math.cos(phi);
     const s = Math.sin(phi);
@@ -1160,6 +1296,7 @@ export function mirrorBall(room: FixtureRoom, page: HTMLElement): Fixture {
     // (the ball rises a hair at the ends of its swing, as a pendulum does)
     centre.set(rest.x + sway.x, rest.y + sway.lengthSq() / (2 * lengthOfRod), rest.z + sway.y);
     shared.uPhi.value = phi;
+    if (EXACT) shared.uBall.value.copy(ballMatrix(phi));
   }
 
   /** the tiles sending a pin spot or a hot light into the eye right now, the most squarely first, as the shaders see
@@ -1167,7 +1304,14 @@ export function mirrorBall(room: FixtureRoom, page: HTMLElement): Fixture {
   function glints(cam: THREE.PerspectiveCamera, W: number, H: number, tilePx: number) {
     const eye = cam.position;
     best.length = 0;
+    // (ball-exact: the eye in the ball's own space, its radii, so the tiles facing away are passed over before any
+    // of them is turned to the world)
+    if (EXACT) {
+      ballMatrix(phi);
+      eyeL.copy(eye).sub(centre).applyMatrix3(ballT).divideScalar(radius);
+    }
     for (let k = 0; k < tiles.count; k++) {
+      if (EXACT && nC.fromArray(tiles.centre, k * 3).dot(toE.copy(eyeL).addScaledVector(nC, -1 - THICK / 2)) < 0.12 * toE.length()) continue;
       toWorld(nC, tiles.centre[k * 3], tiles.centre[k * 3 + 1], tiles.centre[k * 3 + 2]);
       tileP.copy(centre).addScaledVector(nC, radius * (1 + THICK / 2));
       toE.copy(eye).sub(tileP).normalize();
@@ -1278,24 +1422,30 @@ export function mirrorBall(room: FixtureRoom, page: HTMLElement): Fixture {
     renderer.clear(true, true, false);
     const passes = Math.min(room.phone ? 3 : 4, 1 + Math.floor(Math.abs(span) / 0.02));
     if (passes === 1) {
-      tileMat.blending = T.NoBlending;
-      tileMat.depthWrite = true;
+      for (const m of tileMats) {
+        m.blending = T.NoBlending;
+        m.depthWrite = true;
+      }
       tileU.uWeight.value = 1;
       renderer.render(ballScene, ballCam);
     } else {
-      tileMesh.visible = false;
+      for (const m of tileMeshes) m.visible = false;
       renderer.render(ballScene, ballCam);
-      tileMesh.visible = true;
+      for (const m of tileMeshes) m.visible = true;
       core.visible = cap.visible = false;
-      tileMat.blending = T.AdditiveBlending;
-      tileMat.depthWrite = false;
+      for (const m of tileMats) {
+        m.blending = T.AdditiveBlending;
+        m.depthWrite = false;
+      }
       tileU.uWeight.value = 1 / passes;
       const now = phi;
       for (let i = 0; i < passes; i++) {
         shared.uPhi.value = now - (span * i) / passes;
+        if (EXACT) shared.uBall.value.copy(ballMatrix(shared.uPhi.value));
         renderer.render(ballScene, ballCam);
       }
       shared.uPhi.value = now;
+      if (EXACT) shared.uBall.value.copy(ballMatrix(now));
       core.visible = cap.visible = true;
     }
     renderer.setRenderTarget(was);
@@ -1330,11 +1480,17 @@ export function mirrorBall(room: FixtureRoom, page: HTMLElement): Fixture {
         } else if (how) startHit(how === "hold");
         return hit ? { since: clock - hit.at, arrive: hit.arrive, hold: hit.hold, release: hit.release, struck: struck.on, strength: struck.strength, rays: rayCount } : null;
       },
-      /** GPU time (ms) of drawing the ball n times over, each waited for, less the waiting alone */
-      time(n = 40) {
-        if (!lastCam) return -1;
+      /**
+       * GPU time (ms a frame) of the ball's own draw (its target and the glow laid over the frame), n times back to
+       * back, each waited for (a pixel read back), less the waiting alone: calm, then with a laser held on it (it
+       * takes a second and a half to land). With the room's own measure (?laser-debug), the room's whole frame the
+       * same way, calm and struck: the strike's rays are the room's beams. Ends with no laser on it.
+       */
+      async measure(n = 60) {
+        if (!lastCam) return null;
         const gl = renderer.getContext();
         const px = new Uint8Array(4);
+        const whole = (window as unknown as { __laserRoom?: { measure(n: number): number } }).__laserRoom;
         const run = (draw: boolean) => {
           const t0 = performance.now();
           for (let i = 0; i < n; i++) {
@@ -1343,8 +1499,21 @@ export function mirrorBall(room: FixtureRoom, page: HTMLElement): Fixture {
           }
           return (performance.now() - t0) / n;
         };
-        run(true);
-        return run(true) - run(false);
+        const time = () => {
+          run(true);
+          return { ball: run(true) - run(false), room: whole ? whole.measure(n) : -1 };
+        };
+        const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+        hit = null;
+        nextAt = Infinity;
+        await wait(200);
+        const calm = time();
+        startHit(true);
+        await wait(1500);
+        const strike = time();
+        hit = null;
+        nextAt = clock + 3;
+        return { calm, strike };
       },
       /** main-thread time (ms) of finding the flashing tiles, once */
       cpu(n = 50) {
@@ -1400,6 +1569,8 @@ export function mirrorBall(room: FixtureRoom, page: HTMLElement): Fixture {
     beams(out: Beam[], at: { travelling: boolean; palette: [Vec3, Vec3] }) {
       rayCount = 0;
       struck.on = false;
+      // (ball-exact: the set of spots a laser's rays throw is drawn only while one is on the ball)
+      if (EXACT) spotGeo.instanceCount = tiles.count * LAMPS.length;
       laserU.uLaserC.value.set(0, 0, 0);
       laserU.uLaserS.value.set(0, 0, 0);
       if (!ready) return;
@@ -1425,6 +1596,7 @@ export function mirrorBall(room: FixtureRoom, page: HTMLElement): Fixture {
       out.push({ o: [h.source.x, h.source.y, h.source.z], d: [d.x, d.y, d.z], color: c, power: 1.5 * now.power, k: 0, stop });
       if (stop === undefined || strength < 0.02) return;
       struck.on = true;
+      if (EXACT) spotGeo.instanceCount = n2;
       struck.strength = strength;
       struck.at.copy(h.source).addScaledVector(d, stop);
       struck.d.copy(d);
@@ -1436,11 +1608,16 @@ export function mirrorBall(room: FixtureRoom, page: HTMLElement): Fixture {
       laserU.uHitP.value.set(struck.at.x, struck.at.y, struck.at.z, patch);
       laserU.uLaserP.value.copy(h.source);
       laserU.uLaserS.value.set(c[0], c[1], c[2]).multiplyScalar(1.2 * strength);
-      // the tiles it lights, the most squarely lit first
+      // the tiles it lights, the most squarely lit first (ball-exact: where it lands taken into the ball's own space
+      // once, and every tile measured from it there, where they sit)
       lit.length = 0;
+      const s = radius * (1 + THICK / 2);
+      if (EXACT) {
+        ballMatrix(phi);
+        hR.copy(struck.at).sub(centre).applyMatrix3(ballT).divideScalar(s);
+      }
       for (let k = 0; k < tiles.count; k++) {
-        toWorld(hP, tiles.centre[k * 3], tiles.centre[k * 3 + 1], tiles.centre[k * 3 + 2]).multiplyScalar(radius * (1 + THICK / 2)).add(centre);
-        const d2 = hP.distanceToSquared(struck.at);
+        const d2 = EXACT ? hP.fromArray(tiles.centre, k * 3).distanceToSquared(hR) * s * s : toWorld(hP, tiles.centre[k * 3], tiles.centre[k * 3 + 1], tiles.centre[k * 3 + 2]).multiplyScalar(s).add(centre).distanceToSquared(struck.at);
         if (d2 > patch * patch * 4) continue;
         toWorld(hN, tiles.normal[k * 3], tiles.normal[k * 3 + 1], tiles.normal[k * 3 + 2]);
         if (-hN.dot(d) < 0.05) continue;
@@ -1456,10 +1633,11 @@ export function mirrorBall(room: FixtureRoom, page: HTMLElement): Fixture {
         hR.copy(d).addScaledVector(hN, -2 * d.dot(hN));
         const power = strength * w * 0.55;
         addRay(out, hP, hR, mixWhite(c, 0.25), power);
-        // the colours parting a little: the room's other colour a hair to one side (on a phone, every third ray)
+        // the colours parting a little: the room's other colour a hair to one side (on a phone, every third ray), and
+        // on a computer a white one to the other side of every third (ball-rays: only off the brightest, see above)
         across.crossVectors(hR, hN).normalize();
-        if (!room.phone || i % 3 === 0) addRay(out, hP, oc.copy(hR).addScaledVector(across, 0.016).normalize(), mixWhite(other, 0.15), power * 0.4);
-        if (!room.phone && i % 3 === 1) addRay(out, hP, oc.copy(hR).addScaledVector(across, -0.012).normalize(), [0.95, 0.95, 1], power * 0.25);
+        if (RAYS ? i < (room.phone ? 1 : 4) : !room.phone || i % 3 === 0) addRay(out, hP, oc.copy(hR).addScaledVector(across, 0.016).normalize(), mixWhite(other, 0.15), power * 0.4);
+        if (!room.phone && (RAYS ? i === 1 : i % 3 === 1)) addRay(out, hP, oc.copy(hR).addScaledVector(across, -0.012).normalize(), [0.95, 0.95, 1], power * 0.25);
       }
     },
 
@@ -1526,10 +1704,13 @@ export function mirrorBall(room: FixtureRoom, page: HTMLElement): Fixture {
       if (band) band.style.touchAction = "";
       room.scene.remove(spots);
       target?.dispose();
-      for (const g of [spotGeo, base, quad, rodGeo, tileGeo, coreGeo, capGeo]) g.dispose();
+      for (const g of [spotGeo, base, quad, rodGeo, coreGeo, capGeo]) g.dispose();
       for (const m of [spots, comp, rod, core, cap]) (m.material as THREE.Material).dispose();
-      tileMat.dispose();
-      tileMesh.dispose();
+      for (const m of tileMeshes) {
+        m.geometry.dispose();
+        (m.material as THREE.Material).dispose();
+        m.dispose();
+      }
       hotTex.dispose();
     },
   };

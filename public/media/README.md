@@ -22,7 +22,8 @@ the unused dated poster concepts.
 
 `fonts/` holds the site's self-hosted typefaces, each with its SIL Open Font License text:
 
-- `fraunces-latin-full.woff2` — Fraunces variable (weight, optical size, SOFT, WONK) for headlines.
+- `fraunces-latin-soft-wonk-400-700.woff2` — Fraunces for headlines, the one the site loads: optical size and weight 400–700 kept, SOFT 100 and WONK 1 fixed (as every title sets them). Cut from the file below with fontTools' instancer.
+- `fraunces-latin-full.woff2` — Fraunces variable (weight, optical size, SOFT, WONK), not loaded: kept as the source to cut the one above from again.
 - `instrument-sans-latin-wght.woff2` — Instrument Sans variable weight for everything that is not a title: reading text, subheads, controls, dates and labels.
 
 Two typefaces only; do not add a third.

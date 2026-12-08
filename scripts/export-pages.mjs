@@ -1,6 +1,22 @@
-import { access, cp, mkdir, rm, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { access, cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+
+// Build-level trials, for changes that cannot be switched by the page's address (?try=): TRY_BUILD=name,name (or
+// all), as in vite.config.ts. Without the variable the export is exactly as before.
+//   assets-minify: the page scripts from public/ go out minified (Vite's own minifier, no new package); the files in
+//     public/ stay as written, readable.
+//   assets-version: every page script, and the room's code that laser-hero.js loads, carries ?v= (the release, or
+//     a hash of the scripts when there is none), so a copy a browser kept from the last release is never run
+//     against this one's pages (GitHub Pages lets browsers keep files ten minutes).
+//   assets-nojpg: the archive's original .jpg photographs stay out of the export: nothing shows them (the site uses
+//     their .webp copies), they only make the upload larger.
+// Kept on 7 December 2026: assets-nojpg is on by default (TRY_BUILD=none or -assets-nojpg builds without it).
+const tryBuild = (process.env.TRY_BUILD ?? "").split(",").filter(Boolean);
+const BUILD_ON = ["assets-tailwind-lite", "assets-nojpg"];
+const triedBuild = (name) =>
+  tryBuild.includes(name) || tryBuild.includes("all") || (BUILD_ON.includes(name) && !tryBuild.includes("none") && !tryBuild.includes("-" + name));
 
 const projectRoot = fileURLToPath(new URL("../", import.meta.url));
 const clientRoot = fileURLToPath(new URL("../dist/client/", import.meta.url));
@@ -23,6 +39,8 @@ const pagesRelease = process.env.PAGES_RELEASE?.trim();
 const runtimeVersion = pagesRelease
   ? `?v=${encodeURIComponent(pagesRelease.slice(0, 12))}`
   : "";
+// the page scripts' version: as before (static-pages.js only, and only with a release) unless assets-version is on
+let scriptVersion = runtimeVersion;
 
 function prefixSrcset(value) {
   return value
@@ -114,9 +132,15 @@ function rewriteHtml(html) {
 
   rewritten = rewritten.replace(/url\(\/(?!\/)/gi, `url(${basePath}/`);
   rewritten = addTrailingSlashesToRouteHrefs(rewritten);
+  if (triedBuild("assets-version")) {
+    rewritten = rewritten.replace(
+      new RegExp(`(<script\\b[^>]*\\bsrc=["']${basePath}/[\\w-]+\\.js)(["'])`, "g"),
+      `$1${scriptVersion}$2`,
+    );
+  }
   return rewritten.replace(
     "</body>",
-    `<script src="${basePath}/static-pages.js${runtimeVersion}" defer data-static-pages-runtime></script></body>`,
+    `<script src="${basePath}/static-pages.js${scriptVersion}" defer data-static-pages-runtime></script></body>`,
   );
 }
 
@@ -186,7 +210,42 @@ const routes = [
 
 await rm(outputRoot, { recursive: true, force: true });
 await mkdir(outputRoot, { recursive: true });
-await cp(clientRoot, outputRoot, { recursive: true });
+await cp(clientRoot, outputRoot, {
+  recursive: true,
+  filter: (source) => !(triedBuild("assets-nojpg") && /[\\/]media[\\/]archive[\\/].*\.jpe?g$/i.test(source)),
+});
+
+// the page scripts copied from public/ (the room's own code is built minified already)
+const pageScripts = (await readdir(outputRoot)).filter((name) => name.endsWith(".js"));
+if (triedBuild("assets-version")) {
+  if (!pagesRelease) {
+    const hash = createHash("sha256");
+    for (const name of [...pageScripts, "laser-room/laser-room.js"].sort()) {
+      hash.update(await readFile(fileURLToPath(new URL(`../out/${name}`, import.meta.url))));
+    }
+    scriptVersion = `?v=${hash.digest("hex").slice(0, 10)}`;
+  }
+  // laser-hero.js loads the room's code: the same version on it (the room's own chunks are named by their content)
+  const heroPath = fileURLToPath(new URL("../out/laser-hero.js", import.meta.url));
+  const hero = await readFile(heroPath, "utf8");
+  const bundle = '"/laser-room/laser-room.js"';
+  if (!hero.includes(bundle)) throw new Error("assets-version: laser-hero.js no longer names /laser-room/laser-room.js");
+  await writeFile(heroPath, hero.replace(bundle, `"/laser-room/laser-room.js${scriptVersion}"`));
+}
+if (triedBuild("assets-minify")) {
+  const { minifySync } = await import("rolldown/utils");
+  for (const name of pageScripts) {
+    const path = fileURLToPath(new URL(`../out/${name}`, import.meta.url));
+    const { code, errors } = minifySync(name, await readFile(path, "utf8"), {
+      // plain scripts: their top-level names stay (others read them), and nothing newer than the site's oldest target
+      compress: { target: "safari13" },
+      mangle: { toplevel: false },
+      codegen: { removeWhitespace: true },
+    });
+    if (errors.length) throw new Error(`assets-minify: ${name}: ${errors.map((e) => e.message).join("; ")}`);
+    await writeFile(path, code);
+  }
+}
 
 for (const route of routes) {
   const response = await fetchBuiltRoute(route);

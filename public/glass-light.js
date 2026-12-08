@@ -18,10 +18,51 @@
 // so the light never repaints a pane however large; the masks that shape it to each pane are drawn once per size.
 // Mice and trackpads only, never touch. Plain script: it runs in the static export, which ships no React.
 //
-// To judge one layer alone, add ?glint=face,slab,spread,edge (any of them) to the address.
+// To judge one layer alone, add ?glint=face,slab,spread,edge (any of them) to the address; add fixed to place the
+// face's random patches the same way on every visit (glint=fixed alone keeps every layer), for comparing two
+// captures. ?glint=debug adds
+// window.__glint.bench(n, w, h): the time to draw one pane's masks (n panes of w by h CSS px, at this screen's
+// sharpness), drawn into a canvas and read back after each so the drawing is really done (with whichever trials
+// below are on).
+//
+// Trials, each off unless named in ?try= (comma list, or ?try=all), judged side by side before one is kept:
+//   page-glassblur    the face's uneven patches blurred together as one group instead of each on its own: one blur
+//                     where there were up to eighteen when a pane first lights. Where patches overlap they now mix
+//                     before the blur rather than after, so the unevenness is a little different
+//   page-glasscache   panes of one size share their masks, so the page draws each once. The face's patches were
+//                     meant to differ from pane to pane, but the little number generator placing them settles on the
+//                     same value after its first step, whatever the pane's seed, so every pane's patches already sit
+//                     in one pile at about a third of the way across and down: sharing changes at most the first
+//                     patch of a pane by a few pixels
+//   page-glasssmall   the soft masks (face and slab at a third, the narrow inner band at half the screen's
+//                     sharpness) drawn as small pictures and stretched to fit; the one round the outside keeps its
+//                     sharp cut at the pane's edge, so it stays drawn in full
+//   page-glasslayers  the light's soft pieces drawn at half size and doubled by transform
+//   page-glassexact   the same light for less work: a new pane's styles read before anything is written (no forced
+//                     re-layout per pane), each blur given only the room it can reach, nothing done while the room
+//                     travels between pages (the light holds still on the sliding page instead of following it) or
+//                     on scrolling with no light about, panes the page has dropped let go of at once
 (function () {
   var fine = window.matchMedia && matchMedia("(hover: hover) and (pointer: fine)");
   if (!fine || !fine.matches) return;
+
+  var TRY = (new URLSearchParams(location.search).get("try") || "").split(",");
+  // trials on by default (see components/laser-room/try.ts: ?try=none for the way it was, ?try=-name drops one)
+  var ON = "page-glassblur,page-glasscache,page-glassexact".split(",");
+  function tried(n) {
+    if (TRY.indexOf(n) >= 0 || TRY.indexOf("all") >= 0) return true;
+    return ON.indexOf(n) >= 0 && TRY.indexOf("none") < 0 && TRY.indexOf("-" + n) < 0;
+  }
+  var T_BLUR = tried("page-glassblur");
+  var T_CACHE = tried("page-glasscache");
+  var T_SMALL = tried("page-glasssmall") && typeof URL.createObjectURL === "function";
+  var T_LAYERS = tried("page-glasslayers");
+  var T_EXACT = tried("page-glassexact");
+  // (the half-size pieces' styles; the static pages set this too)
+  if (T_LAYERS) document.documentElement.classList.add("try-page-glasslayers");
+  var DOUBLE = T_LAYERS ? " scale(2)" : "";
+  var cache = {};
+  var cached = 0;
 
   var SELECTOR = [
     ".home-event__content",
@@ -55,6 +96,16 @@
   var GROUP = { glowA: "face", glowB: "face", glowC: "face", spread: "spread", slab: "slab", slabFar: "slab" };
   var only = /[?&]glint=([^&]*)/.exec(location.search);
   only = only ? decodeURIComponent(only[1]).split(",") : null;
+  // (fixed and debug are not layers: taken out, and with no layer named, every layer shows)
+  var fixed = !!only && only.indexOf("fixed") >= 0;
+  var debug = !!only && only.indexOf("debug") >= 0;
+  var dealt = 0;
+  if (only) {
+    only = only.filter(function (o) {
+      return o !== "fixed" && o !== "debug";
+    });
+    if (!only.length) only = null;
+  }
   function shown(name) {
     return !only || only.indexOf(GROUP[name] || "edge") >= 0;
   }
@@ -72,7 +123,7 @@
     if (!raf) raf = requestAnimationFrame(frame);
   }
 
-  function glint(el) {
+  function glint(el, position) {
     var g = el.__glint;
     if (g && g.root.parentNode === el) return g;
     var root = document.createElement("span");
@@ -85,9 +136,12 @@
       '<span class="glint__slab"><i class="glint__slab-near" data-p="slab"></i><i class="glint__slab-far" data-p="slabFar"></i></span>' +
       '<span class="glint__inner"><i class="glint__inner-near" data-p="inner"></i><i class="glint__inner-far" data-p="farInner"></i></span>' +
       '<span class="glint__bevel"><i class="glint__edge-near" data-p="edge"></i><i class="glint__edge-far" data-p="farEdge"></i></span>';
-    if (getComputedStyle(el).position === "static") el.classList.add("glint-host");
+    if ((position || getComputedStyle(el).position) === "static") el.classList.add("glint-host");
     el.appendChild(root);
-    g = { root: root, w: -1, h: -1, k: 1, op: {}, to: {}, tf: {}, seed: Math.random() };
+    g = { root: root, w: -1, h: -1, k: 1, op: {}, to: {}, tf: {}, seed: fixed ? (++dealt * 0.618034) % 1 : Math.random(), mask: {}, wait: {}, own: {} };
+    ["face", "slab", "inner", "outer"].forEach(function (k) {
+      g.mask[k] = root.querySelector(".glint__" + k).style;
+    });
     var pieces = root.querySelectorAll("i");
     for (var i = 0; i < pieces.length; i++) g[pieces[i].getAttribute("data-p")] = pieces[i].style;
     for (var k = 0; k < PIECES.length; k++) g.op[PIECES[k]] = g.to[PIECES[k]] = 0;
@@ -99,11 +153,10 @@
   // and cost nothing while the light moves.
   function svg(w, h, body) {
     return (
-      'url("data:image/svg+xml,' +
+      "data:image/svg+xml," +
       encodeURIComponent(
         "<svg xmlns='http://www.w3.org/2000/svg' width='" + w + "' height='" + h + "' viewBox='0 0 " + w + " " + h + "'>" + body + "</svg>",
-      ) +
-      '")'
+      )
     );
   }
 
@@ -111,12 +164,23 @@
     return Math.max(0, v).toFixed(1);
   }
 
+  // a blur's working area round the shape it blurs (x, y, w, h): half the shape's size each way, as first drawn;
+  // with page-glassexact no further than the blur reaches (three of its spreads), since nothing shows beyond that
+  function room(x, y, w, h, sd) {
+    if (!T_EXACT) return "x='-50%' y='-50%' width='200%' height='200%'";
+    var ex = Math.min(Math.max(0, w) / 2, 3 * sd);
+    var ey = Math.min(Math.max(0, h) / 2, 3 * sd);
+    return "filterUnits='userSpaceOnUse' x='" + (x - ex).toFixed(1) + "' y='" + (y - ey).toFixed(1) +
+      "' width='" + (Math.max(0, w) + 2 * ex).toFixed(1) + "' height='" + (Math.max(0, h) + 2 * ey).toFixed(1) + "'";
+  }
+
   // a band just inside the edge, fading in across the glass: a blurred rounded rectangle cut out of a sharp one
   function band(w, h, r, width, soft) {
     return svg(
       n(w),
       n(h),
-      "<defs><filter id='f' x='-50%' y='-50%' width='200%' height='200%'><feGaussianBlur stdDeviation='" +
+      "<defs><filter id='f' " + room(width, width, w - 2 * width, h - 2 * width, width / soft) +
+        "><feGaussianBlur stdDeviation='" +
         n(width / soft) +
         "'/></filter><mask id='m'><rect width='100%' height='100%' fill='white'/><rect x='" +
         n(width) + "' y='" + n(width) + "' width='" + n(w - 2 * width) + "' height='" + n(h - 2 * width) +
@@ -125,16 +189,100 @@
     );
   }
 
-  function shape(el, g, b) {
+  function shape(el, g, b, radius) {
     var w = b.width;
     var h = b.height;
     var short = Math.min(w, h);
-    var r = Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, short / 2);
+    var r = Math.min((radius === undefined ? parseFloat(getComputedStyle(el).borderTopLeftRadius) : radius) || 0, short / 2);
+    // (shared by panes of one size, with page-glasscache)
+    var key = T_CACHE ? Math.round(w) + "x" + Math.round(h) + "r" + r.toFixed(1) : "";
+    var masks = key && cache[key];
+    if (!masks) {
+      masks = draw(w, h, r, g.seed);
+      if (T_SMALL) masks = small(masks, w, h);
+      if (key) {
+        // (a page has only a few sizes of pane; past that, start again)
+        if (++cached > 64) {
+          cache = {};
+          cached = 1;
+        }
+        cache[key] = masks;
+      }
+    }
+    wear(g, masks);
+    g.w = w;
+    g.h = h;
+    // a button is all edge: its face and slab light are kept low, so it is lit no louder than a card
+    g.k = Math.max(0.35, Math.min(1, short / 160));
+  }
+
+  // put a set of masks on a pane's pieces (a mask still being drawn small is put on when ready, the piece hidden
+  // meanwhile)
+  function wear(g, masks) {
+    for (var k in masks) {
+      var s = g.mask[k];
+      var m = masks[k];
+      if (typeof m === "string") {
+        s.webkitMaskImage = s.maskImage = 'url("' + m + '")';
+        s.visibility = "";
+        continue;
+      }
+      s.visibility = "hidden";
+      (function (s, m, k) {
+        var mine = (g.wait[k] = {});
+        m.then(function (u) {
+          if (g.wait[k] !== mine) return;
+          s.webkitMaskImage = s.maskImage = 'url("' + u + '")';
+          s.visibility = "";
+          // a picture drawn for this pane alone goes once the pane has moved on to another
+          if (!T_CACHE) {
+            if (g.own[k]) setTimeout(URL.revokeObjectURL.bind(URL, g.own[k]), 2000);
+            g.own[k] = u;
+          }
+        });
+      })(s, m, k);
+    }
+  }
+
+  // page-glasssmall: the soft masks drawn as small pictures (a promise of each picture's address)
+  var SMALL = { face: 1 / 3, slab: 1 / 3, inner: 1 / 2 };
+  function small(masks, w, h) {
+    var out = {};
+    var dpr = window.devicePixelRatio || 1;
+    for (var k in masks) out[k] = SMALL[k] ? picture(masks[k], Math.max(1, Math.round(w * dpr * SMALL[k])), Math.max(1, Math.round(h * dpr * SMALL[k]))) : masks[k];
+    return out;
+  }
+  function picture(url, pw, ph) {
+    return new Promise(function (done) {
+      var img = new Image();
+      img.onload = function () {
+        try {
+          var c = document.createElement("canvas");
+          c.width = pw;
+          c.height = ph;
+          c.getContext("2d").drawImage(img, 0, 0, pw, ph);
+          c.toBlob(function (blob) {
+            done(blob ? URL.createObjectURL(blob) : url);
+          });
+        } catch {
+          done(url);
+        }
+      };
+      img.onerror = function () {
+        done(url);
+      };
+      img.src = url;
+    });
+  }
+
+  // the four masks of a pane w by h with corners r (its face's patches placed from `seed`)
+  function draw(w, h, r, seed) {
+    var short = Math.min(w, h);
     var o = OUT;
     // the face: full toward the edges, thinner over the middle, and not evenly so: a few soft patches where the
     // slab is a touch thicker or thinner, placed at random for each pane
     var mid = Math.min(short * 0.32, 120);
-    var rnd = g.seed;
+    var rnd = seed;
     function next() {
       rnd = (rnd * 9301 + 49297) % 233280 / 233280 + 0.137;
       rnd -= Math.floor(rnd);
@@ -144,19 +292,28 @@
     var size = Math.min(short * 0.24, 130);
     var count = Math.max(3, Math.min(18, Math.round((w * h) / (2.4 * size * size))));
     var patches = "";
+    var spread = size * 0.4;
     for (var i = 0; i < count; i++) {
       patches +=
         "<ellipse cx='" + n(w * next()) + "' cy='" + n(h * next()) +
         "' rx='" + n(size * (0.6 + 0.8 * next())) + "' ry='" + n(size * (0.5 + 0.7 * next())) +
-        "' fill='" + (i % 2 ? "white" : "black") + "' opacity='" + (0.14 + 0.16 * next()).toFixed(2) + "' filter='url(#p)'/>";
+        "' fill='" + (i % 2 ? "white" : "black") + "' opacity='" + (0.14 + 0.16 * next()).toFixed(2) + "'" +
+        (T_BLUR ? "" : " filter='url(#p)'") + "/>";
     }
+    // (page-glassblur: the patches blurred together, over the pane and as far round it as the blur reaches)
+    if (T_BLUR) patches = "<g filter='url(#p)'>" + patches + "</g>";
     var face = svg(
       n(w),
       n(h),
-      "<defs><filter id='f' x='-50%' y='-50%' width='200%' height='200%'><feGaussianBlur stdDeviation='" +
+      "<defs><filter id='f' " + room(mid, mid, w - 2 * mid, h - 2 * mid, mid / 1.6) + "><feGaussianBlur stdDeviation='" +
         n(mid / 1.6) +
-        "'/></filter><filter id='p' x='-50%' y='-50%' width='200%' height='200%'><feGaussianBlur stdDeviation='" +
-        n(size * 0.4) +
+        "'/></filter><filter id='p' " +
+        (T_BLUR
+          ? "filterUnits='userSpaceOnUse' x='" + (-3 * spread).toFixed(1) + "' y='" + (-3 * spread).toFixed(1) +
+            "' width='" + (w + 6 * spread).toFixed(1) + "' height='" + (h + 6 * spread).toFixed(1) + "'"
+          : "x='-50%' y='-50%' width='200%' height='200%'") +
+        "><feGaussianBlur stdDeviation='" +
+        n(spread) +
         "'/></filter><mask id='m'><rect width='100%' height='100%' fill='white'/><rect x='" +
         n(mid) + "' y='" + n(mid) + "' width='" + n(w - 2 * mid) + "' height='" + n(h - 2 * mid) +
         "' rx='" + n(r) + "' fill='#a2a2a2' filter='url(#f)'/>" + patches + "</mask></defs>" +
@@ -168,22 +325,14 @@
     var outer = svg(
       n(w + 2 * o),
       n(h + 2 * o),
-      "<defs><filter id='f' x='-50%' y='-50%' width='200%' height='200%'><feGaussianBlur stdDeviation='" +
+      "<defs><filter id='f' " + room(o - grow, o - grow, w + 2 * grow, h + 2 * grow, o / 3.2) + "><feGaussianBlur stdDeviation='" +
         n(o / 3.2) +
         "'/></filter><mask id='m'><rect width='100%' height='100%' fill='white'/><rect x='" +
         o + "' y='" + o + "' width='" + n(w) + "' height='" + n(h) + "' rx='" + n(r) + "' fill='black'/></mask></defs>" +
         "<rect x='" + n(o - grow) + "' y='" + n(o - grow) + "' width='" + n(w + 2 * grow) + "' height='" + n(h + 2 * grow) +
         "' rx='" + n(r + grow) + "' fill='white' filter='url(#f)' mask='url(#m)'/>",
     );
-    var masks = { face: face, slab: slab, inner: inner, outer: outer };
-    for (var k in masks) {
-      var s = g.root.querySelector(".glint__" + k).style;
-      s.webkitMaskImage = s.maskImage = masks[k];
-    }
-    g.w = w;
-    g.h = h;
-    // a button is all edge: its face and slab light are kept low, so it is lit no louder than a card
-    g.k = Math.max(0.35, Math.min(1, short / 160));
+    return { face: face, slab: slab, inner: inner, outer: outer };
   }
 
   function at(x, y, turn, stretch) {
@@ -194,7 +343,8 @@
       y.toFixed(1) +
       "px)" +
       (turn === undefined ? "" : " rotate(" + turn.toFixed(4) + "rad)") +
-      (stretch === undefined ? "" : " scaleX(" + stretch.toFixed(3) + ")")
+      (stretch === undefined ? "" : " scaleX(" + stretch.toFixed(3) + ")") +
+      DOUBLE
     );
   }
 
@@ -318,6 +468,12 @@
       if (pointer) kick();
       return;
     }
+    // (page-glassexact: while the room carries one page off and the next on, the light holds still; look again
+    // shortly, in case the pointer rests through the arrival)
+    if (T_EXACT && document.documentElement.classList.contains("is-travelling")) {
+      setTimeout(kick, 250);
+      return;
+    }
     if (dirty) {
       panes = Array.prototype.slice.call(document.querySelectorAll(SELECTOR));
       dirty = false;
@@ -348,7 +504,18 @@
         var dx = Math.max(r.left - L.x, 0, L.x - r.right);
         var dy = Math.max(r.top - L.y, 0, L.y - r.bottom);
         var d = Math.sqrt(dx * dx + dy * dy);
-        if (d < REACH) near.push([el, r, d]);
+        if (d >= REACH) continue;
+        // (page-glassexact: a pane about to be lit for the first time, or at a new size, has its styles read here,
+        // with the other reads, rather than among the writes below, which would lay the page out again for each)
+        var pre = null;
+        if (T_EXACT) {
+          var o = el.__glint;
+          if (!o || o.root.parentNode !== el || Math.abs(o.w - r.width) > 0.5 || Math.abs(o.h - r.height) > 0.5) {
+            var cs = getComputedStyle(el);
+            pre = [cs.position, parseFloat(cs.borderTopLeftRadius) || 0];
+          }
+        }
+        near.push([el, r, d, pre]);
       }
     }
 
@@ -356,9 +523,10 @@
     for (var j = 0; j < near.length; j++) {
       var p = near[j][0];
       var b = near[j][1];
-      var g = glint(p);
+      var pre = near[j][3];
+      var g = glint(p, pre ? pre[0] : undefined);
       // the masks follow the pane's own shape: draw them again if the pane changes size
-      if (Math.abs(g.w - b.width) > 0.5 || Math.abs(g.h - b.height) > 0.5) shape(p, g, b);
+      if (Math.abs(g.w - b.width) > 0.5 || Math.abs(g.h - b.height) > 0.5) shape(p, g, b, pre ? pre[1] : undefined);
       aim(g, b, near[j][2]);
       if (!g.root.classList.contains("is-lit")) g.root.classList.add("is-lit");
       if (settle(g, dt)) busy = true;
@@ -369,7 +537,7 @@
       var q = lit[m];
       if (nowLit.indexOf(q) >= 0) continue;
       var h = q.__glint;
-      if (!h) continue;
+      if (!h || (T_EXACT && !q.isConnected)) continue;
       for (var k = 0; k < PIECES.length; k++) h.to[PIECES[k]] = 0;
       if (settle(h, dt)) {
         busy = true;
@@ -399,10 +567,77 @@
     pointer = null;
     kick();
   });
-  addEventListener("scroll", kick, { passive: true });
-  addEventListener("resize", kick, { passive: true });
-  // pages arrive without a reload (the room's travel between pages): look again for panes when the page changes
-  new MutationObserver(function () {
-    dirty = true;
+  // (page-glassexact: scrolling with no light about has nothing to move)
+  function moved() {
+    if (!T_EXACT || pointer || lit.length) kick();
+  }
+  addEventListener("scroll", moved, { passive: true });
+  addEventListener("resize", moved, { passive: true });
+  // pages arrive without a reload (the room's travel between pages): look again for panes when the page changes (not
+  // when the change is only this light's own pieces, the slate's torch or the cursor coming and going, or text)
+  function pageChange(records) {
+    for (var i = 0; i < records.length; i++) {
+      var lists = [records[i].addedNodes, records[i].removedNodes];
+      for (var l = 0; l < 2; l++) {
+        for (var n = 0; n < lists[l].length; n++) {
+          var node = lists[l][n];
+          if (node.nodeType === 1 && !/(^|\s)(glint|stone-torch|neon-cursor)(\s|$)/.test(node.getAttribute("class") || "")) return true;
+        }
+      }
+    }
+    return false;
+  }
+  new MutationObserver(function (records) {
+    if (pageChange(records)) dirty = true;
   }).observe(document.body, { childList: true, subtree: true });
+
+  // ?glint=debug: window.__glint.bench(n, w, h) resolves to the ms taken to draw one pane's four masks, as the page
+  // would (n panes of w by h CSS px at this screen's sharpness, small with page-glasssmall), each read back so the
+  // drawing is finished before the clock stops
+  if (debug) {
+    window.__glint = {
+      bench: function (count, w, h) {
+        count = count || 8;
+        w = w || 600;
+        h = h || 420;
+        var dpr = window.devicePixelRatio || 1;
+        var sets = [];
+        for (var i = 0; i < count; i++) sets.push(draw(w, h, 24, Math.random()));
+        var c = document.createElement("canvas");
+        var x = c.getContext("2d");
+        // the masks' pictures loaded first (their drawing is what is timed)
+        var load = [];
+        sets.forEach(function (m) {
+          for (var k in m) {
+            load.push(
+              new Promise(function (done) {
+                var img = new Image();
+                img.onload = img.onerror = function () {
+                  done(img);
+                };
+                img.src = m[k];
+                img.k = k;
+              }),
+            );
+          }
+        });
+        return Promise.all(load).then(function (imgs) {
+          x.getImageData(0, 0, 1, 1);
+          var t0 = performance.now();
+          imgs.forEach(function (img) {
+            var s = T_SMALL && SMALL[img.k] ? SMALL[img.k] : 1;
+            var pw = Math.round(w * dpr * s);
+            var ph = Math.round(h * dpr * s);
+            if (c.width !== pw || c.height !== ph) {
+              c.width = pw;
+              c.height = ph;
+            } else x.clearRect(0, 0, pw, ph);
+            x.drawImage(img, 0, 0, pw, ph);
+            x.getImageData(0, 0, 1, 1);
+          });
+          return (performance.now() - t0) / count;
+        });
+      },
+    };
+  }
 })();

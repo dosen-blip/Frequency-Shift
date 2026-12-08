@@ -1,5 +1,5 @@
 import { fixtureFor, warmFixture } from "./fixtures";
-import { ROOMS, roomLayout, type Room, type RoomName } from "./rooms";
+import { ROOMS, neonUnseen, roomLayout, type Room, type RoomName } from "./rooms";
 import { createLaserRoom, type BayInit, type Box, type CardLight, type LaserRoom, type RoomLight } from "./scene";
 import { BPM, type Vec3 } from "./show";
 import { defaultLayout, type SignLayout } from "./sign";
@@ -86,6 +86,8 @@ export async function mountLaserHero(stage: HTMLElement, opts: MountOptions = {}
     onLight: light,
     textures: {
       albedo: `${base}/media/laser-room/floor-albedo${suffix}.webp`,
+      // (the computer's is encoded lighter than it was, at the same 2048 size: -q 70 -sharp_yuv -sns 0 -f 10, a third
+      // of the download, judged on 7 December 2026; the phone's is already small)
       surface: `${base}/media/laser-room/floor-surface${suffix}.webp`,
     },
     layout: first.init.layout(),
@@ -141,7 +143,7 @@ function pageBay(
     layout = () => {
       const box = mark ? rel(mark) : null;
       const h = box && box.h > 0 ? box.h : 240;
-      return roomLayout(room, box && box.w > 0 ? box.w : h * room.aspect, h);
+      return roomLayout(room, box && box.w > 0 ? box.w : h * room.aspect, h, neonUnseen(page, room));
     };
   } else {
     // the phone's wordmark is the stacked, two-line artwork

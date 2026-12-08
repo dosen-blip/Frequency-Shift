@@ -1,6 +1,12 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { tried } from "@/components/laser-room/try";
+
+// Trial (?try=page-wordmark, mirrored in public/static-pages.js): a sign's flicker drawing is fetched only as the sign
+// nears the screen (and not for a copy hidden at this width), its cursor trail is moved by its own translate rather
+// than by restyling the whole sign, and a flicker restarts without making the page lay itself out at once.
+const lazySign = () => tried("page-wordmark");
 
 type NeonWordmarkAssetProps = {
   className: string;
@@ -63,35 +69,51 @@ function InteractiveNeonAsset({
 
     const controller = new AbortController();
 
-    void fetch(src, { signal: controller.signal })
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error(`Unable to load interactive neon asset: ${src}`);
-        }
-        return response.text();
-      })
-      .then((markup) => {
-        const document = new DOMParser().parseFromString(
-          markup,
-          "image/svg+xml",
-        );
-        const svg = document.documentElement;
-        if (svg.tagName.toLowerCase() !== "svg") return;
+    const load = () => {
+      if (lazySign() && !overlay.getClientRects().length) return;
+      void fetch(src, { signal: controller.signal })
+        .then((response) => {
+          if (!response.ok) {
+            throw new Error(`Unable to load interactive neon asset: ${src}`);
+          }
+          return response.text();
+        })
+        .then((markup) => {
+          const document = new DOMParser().parseFromString(
+            markup,
+            "image/svg+xml",
+          );
+          const svg = document.documentElement;
+          if (svg.tagName.toLowerCase() !== "svg") return;
 
-        svg.classList.add("neon-wordmark__inline-svg");
-        svg.setAttribute("aria-hidden", "true");
-        overlay.replaceChildren(svg);
-        overlay.dataset.interactiveReady = "true";
-      })
-      .catch((error: unknown) => {
-        if (
-          !(error instanceof DOMException && error.name === "AbortError")
-        ) {
-          overlay.dataset.interactiveReady = "false";
-        }
-      });
+          svg.classList.add("neon-wordmark__inline-svg");
+          svg.setAttribute("aria-hidden", "true");
+          overlay.replaceChildren(svg);
+          overlay.dataset.interactiveReady = "true";
+        })
+        .catch((error: unknown) => {
+          if (
+            !(error instanceof DOMException && error.name === "AbortError")
+          ) {
+            overlay.dataset.interactiveReady = "false";
+          }
+        });
+    };
 
-    return () => controller.abort();
+    if (!lazySign() || !("IntersectionObserver" in window)) {
+      load();
+      return () => controller.abort();
+    }
+    const near = new IntersectionObserver((entries) => {
+      if (!entries[0]?.isIntersecting) return;
+      near.disconnect();
+      load();
+    }, { rootMargin: "300px 0px" });
+    near.observe(overlay.closest(".neon-lockup") ?? overlay);
+    return () => {
+      near.disconnect();
+      controller.abort();
+    };
   }, [src]);
 
   return (
@@ -189,6 +211,9 @@ export function NeonWordmark({ variant = "hero" }: { variant?: "hero" | "footer"
       return () => window.clearTimeout(settleTimer);
     }
 
+    // (the trial's trail styles; the static pages set this class themselves)
+    if (lazySign()) document.documentElement.classList.add("try-page-wordmark");
+
     let frame = 0;
     let lastPointerX = 0;
     let lastPointerY = 0;
@@ -211,11 +236,20 @@ export function NeonWordmark({ variant = "hero" }: { variant?: "hero" | "footer"
       if (now - previousStrike < 520) return;
       lastStrike.current.set(path, now + delay);
 
-      schedule(() => {
-        path.classList.remove("is-proximity-flicker");
-        void path.getBoundingClientRect();
+      const light = () => {
         path.classList.add("is-proximity-flicker");
         schedule(() => path.classList.remove("is-proximity-flicker"), 1380);
+      };
+      schedule(() => {
+        const on = path.classList.contains("is-proximity-flicker");
+        path.classList.remove("is-proximity-flicker");
+        if (lazySign() && on) {
+          // two frames later the browser has drawn it without, so putting it back starts the flicker again
+          window.requestAnimationFrame(() => window.requestAnimationFrame(light));
+          return;
+        }
+        if (!lazySign()) void path.getBoundingClientRect();
+        light();
       }, delay);
     };
 
@@ -240,6 +274,8 @@ export function NeonWordmark({ variant = "hero" }: { variant?: "hero" | "footer"
 
     const updateInteraction = () => {
       frame = 0;
+      // (the home page's own lockup is hidden while the room's sign stands in for it: nothing to light)
+      if (lockup.closest(".has-laser")) return;
       const lockupRect = lockup.getBoundingClientRect();
       const viewportWidth = window.innerWidth;
       const influence =
@@ -261,8 +297,12 @@ export function NeonWordmark({ variant = "hero" }: { variant?: "hero" | "footer"
 
       lagX += (lastPointerX - lockupRect.left - lagX) * 0.38;
       lagY += (lastPointerY - lockupRect.top - lagY) * 0.38;
-      lockup.style.setProperty("--neon-cursor-x", `${lagX}px`);
-      lockup.style.setProperty("--neon-cursor-y", `${lagY}px`);
+      const trail = lazySign() ? lockup.querySelector<HTMLElement>(".neon-wordmark__cursor-trail") : null;
+      if (trail) trail.style.translate = `${lagX}px ${lagY}px`;
+      else {
+        lockup.style.setProperty("--neon-cursor-x", `${lagX}px`);
+        lockup.style.setProperty("--neon-cursor-y", `${lagY}px`);
+      }
       keepTrailVisible();
 
       const activeOverlays = Array.from(

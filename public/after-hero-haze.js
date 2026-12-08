@@ -31,7 +31,31 @@
 // winter=0 or winter=1, density (the haze's banks as raw colour: near red, far green, bank blue), icelook (the big
 // crystals held in a row across the middle), trails (a long exposure of the snow: nothing is cleared), 8bit (the
 // fallback for devices that cannot draw 16-bit), force (draw without the room), debug (a readout, and
-// window.__haze.measure(n) / parts() to time it).
+// window.__haze.measure(n) / parts() / warmup() / peek() to time it and see what it draws).
+//
+// Trials of lighter ways to draw it, being judged side by side before any is kept (?try=name,name or ?try=all; off,
+// everything here is exactly as it was):
+//  - haze-calm: at the top of a page other than home in winter only the snow shows, so there the haze, its light on
+//    the screen and the big crystals (none on those pages) are not worked out, only the flakes drawn are moved, and
+//    the lamps' light on the snow (which hardly changes there) is worked out five times a second instead of thirty.
+//  - haze-seed: the start no longer works out three seconds of haze and five of snow in a single frame, the frame the
+//    room may be timing itself in (and taking the haze's work for its own): the snow's start is a tenth of the work,
+//    and the haze's is done when it is first needed, once the room is past its start.
+//  - haze-idle: no frames asked for while nothing can change (the home page's top, with no haze up; a still frame
+//    once it is drawn); the scroll, the window's size and the room's classes wake it.
+//  - haze-snap: the room is hidden (and stops drawing) once the haze is 98.5% up, not only at 100%: the bank covers
+//    the whole screen well before the end of its rise.
+//  - haze-travel: while the camera travels between pages, the haze is drawn 30 times a second instead of 60.
+//  - haze-ice: the big crystals' facets take their slope from the neighbouring pixels on the screen instead of two
+//    more looks at the crystal, and nothing is worked out in the empty corners round each one.
+//  - haze-sim: once the haze covers the screen its billowing top (out of sight above it) is not worked out, and its
+//    slow pull back to its resting shape is made every third step, three steps' worth at once.
+//  - haze-air: the near bank is carried along the air in one step instead of two (a third less air to work out).
+//  - haze-footer: nothing of the haze is drawn behind the footer's concrete, which hides it.
+//  - haze-exact: the same picture for less arithmetic: the beams' directions worked out once a frame instead of at
+//    every pixel, their loops ended at the first unlit one, no beam lines looked for where there is no haze, each
+//    crystal's turn and each flake's shape worked out once instead of at every pixel, no light kept for snow out of
+//    winter, and no pass drawn for big crystals where there are none.
 //
 // Plain script, so the static site (which ships no React) and the development server share it.
 (function () {
@@ -45,6 +69,23 @@
     var kv = s.split("=");
     if (kv[0]) SW[kv[0]] = kv.length > 1 ? +kv[1] : true;
   });
+  // (the trials listed at the top)
+  var TRY = (new URLSearchParams(location.search).get("try") || "").split(",");
+  // trials on by default (see components/laser-room/try.ts: ?try=none for the way it was, ?try=-name drops one)
+  var ON = "haze-calm,haze-seed,haze-idle,haze-snap,haze-footer,haze-exact".split(",");
+  function tried(n) {
+    if (TRY.indexOf(n) >= 0 || TRY.indexOf("all") >= 0) return true;
+    return ON.indexOf(n) >= 0 && TRY.indexOf("none") < 0 && TRY.indexOf("-" + n) < 0;
+  }
+  var T_CALM = tried("haze-calm"), T_SEED = tried("haze-seed"), T_IDLE = tried("haze-idle"), T_SNAP = tried("haze-snap");
+  var T_TRAVEL = tried("haze-travel"), T_ICE = tried("haze-ice"), T_SIM = tried("haze-sim"), T_AIR = tried("haze-air");
+  var T_FOOTER = tried("haze-footer"), T_EXACT = tried("haze-exact");
+  var root = document.documentElement;
+
+  // With reduced motion the room never runs (public/laser-hero.js leaves html.has-room off), and the haze is drawn only
+  // with the room: so it is not set up at all, rather than kept running with nothing to draw (?haze=force still draws)
+  var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduce && !SW.force) return;
 
   var canvas = document.createElement("canvas");
   canvas.className = "after-hero-haze";
@@ -54,7 +95,6 @@
   if (!gl) return;
   document.body.appendChild(canvas);
 
-  var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   var phone = matchMedia("(pointer: coarse)").matches || innerWidth < 760;
   var winter = SW.winter !== undefined ? !!SW.winter : document.documentElement.hasAttribute("data-winter");
   // the haze is kept at 16 bits where the device can draw into that, else at 8 with a little noise against banding
@@ -332,6 +372,51 @@
     "col=mix(col,max(milk*1.12+kc*.08,bg*1.08),soft);" +
     "col=1.-exp(-col*1.5);float a=cov*hcov*uAmt*(1.-.25*soft);O=vec4(col*a,a);}";
 
+  // ---- the trials' versions of the shaders, made from the same text (see the list at the top) ----
+  function swap(src, a, b) {
+    if (src.indexOf(a) < 0) console.error("[haze] a trial's edit found nothing to change:", a);
+    return src.split(a).join(b);
+  }
+  if (T_SIM) {
+    // (out of sight above the screen once the bank stands at 1.44: lowest billow, lobe and thin haze still cover it)
+    SIM_F = swap(SIM_F, "float f=uFr.x+uFr.z*billow(x.x,uFr.w),lobe=abs(psrd(vec2(x.x*3.6,x.y*3.6-uFr.w*.05),uFr.w*.2))*2.-.9;",
+      "float f=uFr.x,lobe=0.;if(uFr.x<1.44){f+=uFr.z*billow(x.x,uFr.w);lobe=abs(psrd(vec2(x.x*3.6,x.y*3.6-uFr.w*.05),uFr.w*.2))*2.-.9;}");
+    SIM_F = swap(SIM_F, "rn=mix(rn,tgt(x,0.),uRelax);rf=mix(rf,tgt(x*1.4,17.),uRelax*.7);}",
+      "if(uRelax>0.){rn=mix(rn,tgt(x,0.),uRelax);rf=mix(rf,tgt(x*1.4,17.),uRelax*.7);}}");
+  }
+  if (T_AIR) SIM_F = swap(SIM_F, "vec2 u1=air(x,m)*uNear;vec2 u2=air(x-.5*uDt*u1,m)*uNear;", "vec2 u2=air(x,m)*uNear;");
+  if (T_EXACT) {
+    var exactly = function (src) {
+      src = swap(src, "uniform vec4 uBA[" + MAXB + "],uBB[" + MAXB + "];\n", "uniform vec4 uBA[" + MAXB + "],uBB[" + MAXB + "];uniform vec2 uBD[" + MAXB + "];\n");
+      src = swap(src, "vec2(cos(uBA[i].z),sin(uBA[i].z))", "uBD[i]");
+      // (the lit beams come first: put() in beams() below packs them)
+      return swap(src, "if(I<.002)continue;", "if(I<.002)break;");
+    };
+    LIGHT_F = exactly(LIGHT_F);
+    SHARP_F = swap(exactly(SHARP_F), "uSmoke;for(int i=0;", "uSmoke;if(cov>0.)for(int i=0;");
+    SNOW_V = swap(exactly(SNOW_V), "out vec2 vDir;\n", "out vec2 vDir;out vec3 vK;\n");
+    SNOW_V = swap(SNOW_V, "vRad=size/(size+len);", "vRad=size/(size+len);vK=vec3(1./vRad,vHalf/vRad,1./(2.*tanh(1.6*vHalf/vRad)+1e-3));");
+    SNOW_F = swap(SNOW_F, "in vec2 vDir;out vec4 O;\n", "in vec2 vDir;in vec3 vK;out vec4 O;\n");
+    SNOW_F = swap(SNOW_F, "ac=length(q-vDir*a)/vRad,cap=length(q-vDir*clamp(a,-vHalf,vHalf))/vRad;", "ac=length(q-vDir*a)*vK.x,cap=length(q-vDir*clamp(a,-vHalf,vHalf))*vK.x;");
+    SNOW_F = swap(SNOW_F, "float u=a/vRad,h=vHalf/vRad,al=(tanh(1.6*(u+h))-tanh(1.6*(u-h)))/(2.*tanh(1.6*h)+1e-3);",
+      "float u=a*vK.x,h=vK.y,al=(tanh(1.6*(u+h))-tanh(1.6*(u-h)))*vK.z;");
+    ICE_V = swap(exactly(ICE_V), "out vec3 vTurn,vKey,vKeyC;\n", "out vec3 vTurn,vKey,vKeyC;flat out vec4 vRot;flat out vec2 vTilt;\n");
+    ICE_V = swap(ICE_V, "gl_Position=vec4(c.x/uA*2.-1.,c.y*2.-1.,0.,1.);}",
+      "vRot=vec4(cos(vTurn.y),sin(vTurn.y),cos(vTurn.x),sin(vTurn.x));vTilt=vec2(cos(vTurn.z),sin(vTurn.z));gl_Position=vec4(c.x/uA*2.-1.,c.y*2.-1.,0.,1.);}");
+    ICE_F = swap(exactly(ICE_F), "in vec3 vTurn,vKey,vKeyC;out vec4 O;\n", "in vec3 vTurn,vKey,vKeyC;flat in vec4 vRot;flat in vec2 vTilt;out vec4 O;\n");
+    ICE_F = swap(ICE_F, "vec2 A=vec2(cos(ax),sin(ax)),B=vec2(-A.y,A.x);float ca=cos(tl),sa=sin(tl),", "vec2 A=vRot.xy,B=vec2(-A.y,A.x);float ca=vTilt.x,sa=vTilt.y,");
+    ICE_F = swap(ICE_F, "float cs=cos(sp),sn=sin(sp);", "float cs=vRot.z,sn=vRot.w;");
+  }
+  if (T_ICE) {
+    // the crystal looked at once, and only where it can be (it ends inside 1.14 of its radius); its slopes from the
+    // pixels beside this one (a screen pixel's step in the crystal's plane is the same all over it)
+    ICE_F = swap(ICE_F, "float s0,h0,rib;crystal(q,r,s0,h0,rib);",
+      "float s0=1.,h0=0.,rib=0.;if(dot(q,q)<1.32)crystal(q,r,s0,h0,rib);" +
+      "mat2 Jt=inverse(transpose(mat2(dFdx(q),dFdy(q))));vec2 gh=Jt*vec2(dFdx(h0),dFdy(h0)),gs=Jt*vec2(dFdx(s0),dFdy(s0));");
+    ICE_F = swap(ICE_F, "float ep=max(px,.004),s1,h1,s2,h2,rb;crystal(q+vec2(ep,0.),r,s1,h1,rb);crystal(q+vec2(0.,ep),r,s2,h2,rb);", "");
+    ICE_F = swap(ICE_F, "vec3 Nf=normalize(vec3(-(h1-h0)/ep,-(h2-h0)/ep,1.));vec2 gs=vec2(s1-s0,s2-s0);gs/=", "vec3 Nf=normalize(vec3(-gh,1.));gs/=");
+  }
+
   // ================================================================== programs
   function compile(type, src) {
     var s = gl.createShader(type);
@@ -369,6 +454,7 @@
   var snowP = stepP ? program(SNOW_V, SNOW_F) : null;
   var iceP = stepP ? program(ICE_V, ICE_F) : null;
   var hasSnow = !!(stepP && snowP && iceP);
+  if (T_ICE) gl.hint(gl.FRAGMENT_SHADER_DERIVATIVE_HINT, gl.NICEST);
 
   var quadVao = gl.createVertexArray();
   gl.bindVertexArray(quadVao);
@@ -443,7 +529,7 @@
       }
     }
     LT = texture(simW, simH, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, true);
-    ET = texture(simW, simH, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, true);
+    ET = T_EXACT && !hasSnow ? null : texture(simW, simH, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, true);
     LF = target(LT, ET);
     made = true;
     seeded = false;
@@ -615,6 +701,8 @@
   // page changes, since moving between pages swaps the page in place.
   function scan() {
     calm = !document.querySelector(".home-hero");
+    footerEl = document.querySelector(".site-footer");
+    wake();
     var els = Array.prototype.filter.call(document.querySelectorAll("main section, .site-footer"), function (el) {
       return !el.classList.contains("home-hero") && !(el.parentElement && el.parentElement.closest("section"));
     });
@@ -633,11 +721,26 @@
   var calm = !document.querySelector(".home-hero");
   // (CALM_AIR: the snow falls in the clear air above the haze too, as if the haze were that thick there)
   var CALM_SNOW = 0.35, CALM_ICE = 0, CALM_AMT = 0.6, CALM_AIR = 0.6;
+  // (watched from the body, not the page's <main>: moving between pages puts a new <main> in, and the first one,
+  // watched, would be gone; changes that are only the lights' own pieces coming and going are passed over)
   var scanTimer = 0;
-  new MutationObserver(function () {
+  function pageChange(records) {
+    for (var i = 0; i < records.length; i++) {
+      var lists = [records[i].addedNodes, records[i].removedNodes];
+      for (var l = 0; l < 2; l++) {
+        for (var n = 0; n < lists[l].length; n++) {
+          var node = lists[l][n];
+          if (node.nodeType === 1 && !/(^|\s)(glint|stone-torch|neon-cursor)(\s|$)/.test(node.getAttribute("class") || "")) return true;
+        }
+      }
+    }
+    return false;
+  }
+  new MutationObserver(function (records) {
+    if (!pageChange(records)) return;
     clearTimeout(scanTimer);
     scanTimer = setTimeout(scan, 120);
-  }).observe(document.querySelector("main") || document.body, { childList: true, subtree: true });
+  }).observe(document.body, { childList: true, subtree: true });
 
   // a neon stutter: on/off blips for the first ~0.7s after a strike
   var STUTTER = [[0, 1], [0.06, 0], [0.12, 0.8], [0.16, 0], [0.26, 1], [0.3, 0.2], [0.38, 1]];
@@ -650,18 +753,25 @@
 
   var BA = new Float32Array(MAXB * 4);
   var BB = new Float32Array(MAXB * 4);
+  var BD = new Float32Array(MAXB * 2); // (haze-exact: each beam's direction, worked out here once)
+  var lit = false; // whether any beam is lit this frame
   var spring = 0;
   var fade = 0.93;
   function beams(t) {
     BA.fill(0);
     BB.fill(0);
+    BD.fill(0);
+    lit = false;
     var k = 0;
     if (SW.nobeams) return;
     function put(x, y, deg, w, c, I) {
       if (k >= MAXB || I < 0.002) return;
-      BA.set([x, y, (deg * Math.PI) / 180, w], k * 4);
+      var a = (deg * Math.PI) / 180;
+      BA.set([x, y, a, w], k * 4);
       BB.set([c[0], c[1], c[2], I], k * 4);
+      BD.set([Math.cos(a), Math.sin(a)], k * 2);
       k++;
+      lit = true;
     }
     // The room's beams carried down into the rising haze: two from overhead, in the room's colours, there only
     // while the room is being swallowed (they show only where there is haze for them to light).
@@ -767,6 +877,7 @@
     return lo + (hi - lo) * e;
   }
   var cur = 0;
+  var relaxDt = 0, relaxN = 0;
   function simStep(t, dt, init) {
     gl.bindVertexArray(quadVao);
     gl.disable(gl.BLEND);
@@ -778,7 +889,14 @@
     gl.uniform2f(simP.u("uSR"), simW, simH);
     gl.uniform4f(simP.u("uDom"), dom[0], dom[1], dom[2], dom[3]);
     gl.uniform1f(simP.u("uDt"), dt);
-    gl.uniform1f(simP.u("uRelax"), 1 - Math.exp(-dt / 6));
+    var relax = 1 - Math.exp(-dt / 6);
+    if (T_SIM && !init) {
+      // (haze-sim: every third step, the pull of three)
+      relaxDt += dt;
+      relax = ++relaxN % 3 === 0 ? 1 - Math.exp(-relaxDt / 6) : 0;
+      if (relax) relaxDt = 0;
+    }
+    gl.uniform1f(simP.u("uRelax"), relax);
     gl.uniform1f(simP.u("uInit"), init ? 1 : 0);
     gl.uniform1f(simP.u("uQ"), quantised ? 1 : 0);
     gl.uniform1f(simP.u("uNear"), 1);
@@ -804,6 +922,7 @@
     gl.uniform4fv(lightP.u("uLC"), LC);
     gl.uniform4fv(lightP.u("uBA"), BA);
     gl.uniform4fv(lightP.u("uBB"), BB);
+    if (T_EXACT) gl.uniform2fv(lightP.u("uBD"), BD);
     var ri = SW.nofront ? 0 : 1.05 * (1 - Math.min(1, Math.max(0, (prog - 0.45) / 0.55)));
     gl.uniform4f(lightP.u("uRoom"), room[0], room[1], room[2], ri);
     var g = SW.noglow ? 0 : 1;
@@ -815,8 +934,12 @@
     gl.bindFramebuffer(gl.FRAMEBUFFER, LF);
     gl.viewport(0, 0, simW, simH);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    mips();
+  }
+  function mips() {
     gl.bindTexture(gl.TEXTURE_2D, LT);
     gl.generateMipmap(gl.TEXTURE_2D);
+    if (!ET) return;
     gl.bindTexture(gl.TEXTURE_2D, ET);
     gl.generateMipmap(gl.TEXTURE_2D);
   }
@@ -832,10 +955,23 @@
     gl.uniform4f(stepP.u("uBox"), -0.12, -0.12, AR + 0.12, 1.12);
     gl.bindVertexArray(stepVao[pcur]);
     gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, tf);
-    gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, PB[1 - pcur]);
+    // (haze-calm: on a calm page only the flakes it draws are moved, written back in their own places; the others wait
+    // where they are, out of sight, until a page draws them all)
+    var first = 0, count = NT;
+    if (T_CALM && calm) {
+      first = NB;
+      count = Math.round(NS * CALM_SNOW);
+    }
+    if (count <= 0) {
+      gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null);
+      gl.bindVertexArray(null);
+      return;
+    }
+    if (first) gl.bindBufferRange(gl.TRANSFORM_FEEDBACK_BUFFER, 0, PB[1 - pcur], first * 32, count * 32);
+    else gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, PB[1 - pcur]);
     gl.enable(gl.RASTERIZER_DISCARD);
     gl.beginTransformFeedback(gl.POINTS);
-    gl.drawArrays(gl.POINTS, 0, NT);
+    gl.drawArrays(gl.POINTS, first, count);
     gl.endTransformFeedback();
     gl.disable(gl.RASTERIZER_DISCARD);
     gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null);
@@ -843,7 +979,20 @@
     gl.bindVertexArray(null);
     pcur = 1 - pcur;
   }
+  // (haze-footer: the rows of the screen, from its foot, hidden behind the footer's concrete; nothing is drawn there)
+  var cutRows = 0;
+  function cut() {
+    if (!cutRows) return true;
+    if (cutRows >= canvas.height) return false;
+    gl.enable(gl.SCISSOR_TEST);
+    gl.scissor(0, cutRows, canvas.width, canvas.height - cutRows);
+    return true;
+  }
+  function uncut() {
+    if (cutRows) gl.disable(gl.SCISSOR_TEST);
+  }
   function sharpPass(t) {
+    if (!cut()) return;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.bindVertexArray(quadVao);
@@ -865,10 +1014,15 @@
     gl.uniform1f(sharpP.u("uView"), SW.density ? 1 : 0);
     gl.uniform4fv(sharpP.u("uBA"), BA);
     gl.uniform4fv(sharpP.u("uBB"), BB);
+    if (T_EXACT) gl.uniform2fv(sharpP.u("uBD"), BD);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    uncut();
   }
   function drawIce(t) {
     if (!NB) return;
+    // (haze-exact, haze-calm: a calm page has no big crystals to draw)
+    if ((T_EXACT || T_CALM) && calm && !Math.round(NB * CALM_ICE)) return;
+    if (!cut()) return;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.enable(gl.BLEND);
@@ -892,12 +1046,15 @@
     gl.uniform4fv(iceP.u("uLC"), LC);
     gl.uniform4fv(iceP.u("uBA"), BA);
     gl.uniform4fv(iceP.u("uBB"), BB);
+    if (T_EXACT) gl.uniform2fv(iceP.u("uBD"), BD);
     gl.bindVertexArray(iceVao[pcur]);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, calm ? Math.round(NB * CALM_ICE) : NB);
     gl.bindVertexArray(null);
+    uncut();
   }
   function drawSnow(t) {
     if (!NS) return;
+    if (!cut()) return;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.enable(gl.BLEND);
@@ -919,9 +1076,18 @@
     gl.uniform3f(snowP.u("uCold"), 0.1, 0.115, 0.145);
     gl.uniform4fv(snowP.u("uBA"), BA);
     gl.uniform4fv(snowP.u("uBB"), BB);
+    if (T_EXACT) gl.uniform2fv(snowP.u("uBD"), BD);
     gl.bindVertexArray(snowVao[pcur]);
     gl.drawArrays(gl.POINTS, NB, calm ? Math.round(NS * CALM_SNOW) : NS);
     gl.bindVertexArray(null);
+    uncut();
+  }
+  // (haze-calm: the screen emptied, where the haze would be drawn and there is none)
+  function clearScreen() {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
   }
 
   // ---------- the scroll ----------
@@ -955,15 +1121,121 @@
     for (i = 0; i < (phone ? 90 : 150); i++) stepSnow(t - 5 + i / 30, 1 / 30);
     seeded = true;
   }
+  // (haze-seed: the start in two parts. The snow: a second and a half of air in fifteen steps (the flakes start spread
+  // evenly through the air; this only brings them up to its pace). The haze: the same three seconds as seed(), done
+  // when it is first drawn, and never in the room's first frames, in which the room times the GPU to choose its pace.)
+  var snowWarm = false, simWarm = false;
+  var roomSince = 0, roomFrames = 0;
+  function warmSnow(t) {
+    for (var i = 0; i < 15; i++) stepSnow(t - 1.5 + i / 10, 0.1);
+    snowWarm = true;
+  }
+  function warmSim(t) {
+    shiftN = shiftF = 0;
+    var steps = phone ? 60 : 90;
+    for (var i = 0; i <= steps; i++) {
+      var ti = t - (steps - i) / 30;
+      // (the weather only runs forward: once it has begun, the warm-up is in the air as it is now)
+      if (ti > lastWeather) weather(ti);
+      simStep(ti, 1 / 30, i === 0);
+    }
+    simWarm = true;
+  }
+  // the room's first dozen frames (its first frames time the GPU; a fixture loads after them), or two seconds
+  function roomStarting() {
+    return roomSince > 0 && roomFrames < 12 && performance.now() - roomSince < 2000;
+  }
+  // (haze-calm: where only the snow shows: a calm page at its top in winter, with no beam lit)
+  function calmTop() {
+    return T_CALM && calm && hasSnow && prog === 0 && !lit && !SW.nofront && !SW.density && !SW.trails;
+  }
+  // (haze-footer) The footer's concrete hides what is behind it once its picture is in (the photograph, or the lit
+  // slab once it has faded in over it): not while it slides in with a page, nor while one picture fades into the other.
+  var footerEl = null, footerLit = null, footerSince = 0;
+  function footerCut() {
+    if (!footerEl || !root.classList.contains("has-room") || root.classList.contains("is-travelling")) return 0;
+    var on = footerEl.classList.contains("is-stone-lit");
+    var at = performance.now();
+    if (on !== footerLit) {
+      footerLit = on;
+      footerSince = at;
+    }
+    if (at - footerSince < 900) return 0;
+    // (two pixels under its top edge)
+    var top = footerEl.getBoundingClientRect().top + 2;
+    var h = canvas.clientHeight || H;
+    if (top >= h) return 0;
+    return Math.min(canvas.height, Math.round((h - Math.max(0, top)) * (canvas.height / h)));
+  }
+
+  // One frame's drawing, for frame() below and __haze.measure(): 0 when a still frame has nothing new to draw, 1 for
+  // the snow alone (?haze=trails), 2 for the whole frame.
+  var lightAt = -1;
+  function paint(t, dts, still, redo, top) {
+    if (still ? redo : simAt < 0 || t - simAt >= 1 / 31) {
+      var sdt = still ? 0 : simAt < 0 ? 1 / 30 : Math.min(t - simAt, 0.1);
+      // (the scroll carries the haze up a little: it is deep behind the page)
+      shiftN = still ? 0 : Math.max(-0.05, Math.min(0.05, sv * 0.16 * sdt));
+      shiftF = still ? 0 : Math.max(-0.03, Math.min(0.03, sv * 0.07 * sdt));
+      if (!still) weather(t);
+      if (prog < 1 && t - roomAt > 0.5) {
+        roomAt = t;
+        readRoom();
+      }
+      if (!top) {
+        simStep(t, sdt, false);
+        lightPass();
+        lightAt = t;
+      } else if (still || lightAt < 0 || Math.abs(t - lightAt) >= 0.2) {
+        // (haze-calm: no haze to carry along; the lamps' light in the clear air, five times a second)
+        lightPass();
+        lightAt = t;
+      }
+      simAt = t;
+    }
+    if (!still) stepSnow(t, dts);
+    else if (!redo) return 0;
+    if (SW.trails && trailed) {
+      drawSnow(t);
+      drawIce(t);
+      return 1;
+    }
+    trailed = !!SW.trails;
+    if (top) {
+      clearScreen();
+      drawSnow(t);
+      return 2;
+    }
+    sharpPass(t);
+    if (hasSnow) {
+      drawIce(t);
+      drawSnow(t);
+    }
+    return 2;
+  }
+
   var dirty = true;
   var wasUp = false;
+  var idle = false; // (haze-idle: no frame asked for until something wakes it)
+  var lastRaf = 0;
+  var calls = 0, draws = 0;
   function frame(ts) {
     raf = requestAnimationFrame(frame);
+    idle = false;
+    calls++;
+    var travelling = T_TRAVEL && root.classList.contains("is-travelling");
+    if (T_SEED && root.classList.contains("has-room")) {
+      if (!roomSince) roomSince = performance.now();
+      roomFrames++;
+    }
     var dts = lastTs ? Math.min((ts - lastTs) / 1000, 0.1) : 1 / 60;
+    // (haze-travel: while frames are skipped the bank still follows the scroll at its own pace)
+    var ets = travelling && lastRaf ? Math.min((ts - lastRaf) / 1000, 0.1) : dts;
+    lastRaf = ts;
     var want = wanted();
     if (reduce || SW.front !== undefined) prog = want;
     else {
-      prog += (want - prog) * (1 - Math.exp(-dts / 0.2));
+      prog += (want - prog) * (1 - Math.exp(-ets / 0.2));
       if (Math.abs(want - prog) < 0.002) prog = want;
     }
     if (prog > 0.45 !== wasUp) {
@@ -972,7 +1244,7 @@
     }
     // (only with the room: without it the page keeps its flat layout, which the haze has no place in)
     var active = (prog > 0 || (calm && hasSnow)) && (document.documentElement.classList.contains("has-room") || !!SW.force);
-    var full = active && prog >= 1 && !SW.nofront;
+    var full = active && prog >= (T_SNAP ? 0.985 : 1) && !SW.nofront;
     if (document.documentElement.classList.contains("haze-full") !== full) document.documentElement.classList.toggle("haze-full", full);
     if (!active) {
       if (shown !== false) {
@@ -983,10 +1255,12 @@
         shown = false;
       }
       lastTs = ts;
+      // (haze-idle: nothing to draw, and nothing will be until the scroll, the room or the page changes)
+      if (T_IDLE && prog === want) sleep();
       return;
     }
-    // up to 60 frames a second for the beams and snow; the haze 30
-    if (lastTs && ts - lastTs < 1000 / 62) return;
+    // up to 60 frames a second for the beams and snow; the haze 30 (haze-travel: all of it 30 while travelling)
+    if (lastTs && ts - lastTs < (travelling ? 1000 / 31 : 1000 / 62)) return;
     lastTs = ts;
     var still = reduce || SW.still || SW.t !== undefined;
     var t = SW.t !== undefined ? SW.t : reduce || SW.still ? 14 : now();
@@ -1003,59 +1277,67 @@
     }
     lamps(t);
     beams(t);
+    cutRows = T_FOOTER ? footerCut() : 0;
     if (!seeded) {
       readRoom();
-      seed(t);
+      if (T_SEED) {
+        seeded = true;
+        snowWarm = simWarm = false;
+      } else seed(t);
     }
-    var redo = !drawnStill || prog !== lastProg;
-    if (still ? redo : simAt < 0 || t - simAt >= 1 / 31) {
-      var sdt = still ? 0 : simAt < 0 ? 1 / 30 : Math.min(t - simAt, 0.1);
-      // (the scroll carries the haze up a little: it is deep behind the page)
-      shiftN = still ? 0 : Math.max(-0.05, Math.min(0.05, sv * 0.16 * sdt));
-      shiftF = still ? 0 : Math.max(-0.03, Math.min(0.03, sv * 0.07 * sdt));
-      if (!still) weather(t);
-      if (prog < 1 && t - roomAt > 0.5) {
-        roomAt = t;
-        readRoom();
+    var top = calmTop();
+    if (T_SEED) {
+      if (!snowWarm) warmSnow(t);
+      if (!top && !simWarm) {
+        if (roomStarting()) return;
+        warmSim(t);
       }
-      simStep(t, sdt, false);
-      lightPass();
-      simAt = t;
     }
-    if (!still) stepSnow(t, dts);
-    else if (!redo) return;
-    if (SW.trails && trailed) {
-      drawSnow(t);
-      drawIce(t);
+    var drawn = paint(t, dts, still, !drawnStill || prog !== lastProg, top);
+    if (drawn < 2) {
+      // (haze-idle: a still frame already drawn, which only the scroll changes)
+      if (!drawn && T_IDLE && prog === want) sleep();
       return;
-    }
-    trailed = !!SW.trails;
-    sharpPass(t);
-    if (hasSnow) {
-      drawIce(t);
-      drawSnow(t);
     }
     lastProg = prog;
     drawnStill = still;
+    draws++;
     if (shown !== true) {
       canvas.style.opacity = "1";
       shown = true;
     }
-    if (readout) readout.textContent = "haze " + prog.toFixed(2) + "  sv " + sv.toFixed(2) + "  gusts " + gusts.length + "  eddies " + vorts.length + "  " + simW + "x" + simH + (quantised ? " 8bit" : " 16bit") + "  snow " + NS + "+" + NB;
+    if (readout) readout.textContent = "haze " + prog.toFixed(2) + "  sv " + sv.toFixed(2) + "  gusts " + gusts.length + "  eddies " + vorts.length + "  " + simW + "x" + simH + (quantised ? " 8bit" : " 16bit") + "  snow " + NS + "+" + NB + (top ? "  calm top" : "") + (cutRows ? "  cut " + cutRows : "") + (TRY[0] ? "  try " + TRY.join(",") : "");
   }
   var lastProg = -1;
   var trailed = false;
   var roomAt = -1;
+  function sleep() {
+    cancelAnimationFrame(raf);
+    raf = 0;
+    idle = true;
+  }
+  function wake() {
+    if (!idle) return;
+    idle = false;
+    lastTs = 0;
+    if (!document.hidden) raf = requestAnimationFrame(frame);
+  }
   function run() {
     cancelAnimationFrame(raf);
     lastTs = 0;
+    idle = false;
     if (!document.hidden) raf = requestAnimationFrame(frame);
   }
   document.addEventListener("visibilitychange", run);
   addEventListener("resize", function () {
     dirty = true;
     drawnStill = false;
+    wake();
   });
+  if (T_IDLE) {
+    addEventListener("scroll", wake, { passive: true });
+    new MutationObserver(wake).observe(root, { attributes: true, attributeFilter: ["class"] });
+  }
   canvas.addEventListener("webglcontextlost", function (e) {
     e.preventDefault();
     cancelAnimationFrame(raf);
@@ -1065,51 +1347,119 @@
   });
 
   // ---------- checking (?haze=debug) ----------
+  // Each timing draws back to back and waits for the GPU after every draw (a pixel of the screen read back), so what
+  // the GPU spends shows, not only what is asked of it. Under the trials switched on (?try=...), as the page draws now.
   var readout = null;
   if (SW.debug) {
     readout = document.createElement("div");
     readout.style.cssText = "position:fixed;left:8px;bottom:8px;z-index:99999;font:11px/1.3 monospace;color:#9ef;background:rgba(0,0,0,.6);padding:4px 6px;pointer-events:none";
     document.body.appendChild(readout);
     var px = new Uint8Array(4);
-    var sync = function () { gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); };
-    var time = function (n, fn) {
+    var sync = function () {
+      // (from the screen: a 16-bit target can't be read back as bytes, and reading one quietly fails to wait)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    };
+    // (each: waited for after every draw, as frames are; else n drawn back to back and waited for once, for the parts)
+    var time = function (n, fn, each) {
       sync();
       var t0 = performance.now();
-      for (var i = 0; i < n; i++) fn(i);
-      sync();
-      return (performance.now() - t0) / n;
+      for (var i = 0; i < n; i++) {
+        fn(i);
+        if (each) sync();
+      }
+      if (!each) sync();
+      return +((performance.now() - t0) / n).toFixed(3);
+    };
+    var keep = function () {
+      var k = [simAt, lightAt, lastWeather, roomAt];
+      return function () {
+        simAt = k[0];
+        lightAt = k[1];
+        lastWeather = k[2];
+        roomAt = k[3];
+      };
     };
     window.__haze = {
-      // a whole frame as drawn at 60 (the haze's own step and light counted at half, as they run at 30)
+      // ms per frame of the screen at 60 a second, n of them (60 if not given), each drawn as this page draws them now
+      // (its own step and light at 30, or 5 at a calm page's top with haze-calm; every other frame not drawn at all
+      // while travelling with haze-travel): a whole second's worth by default
       measure: function (n) {
-        var t = now();
-        return time(n || 20, function (i) {
-          if (i % 2 === 0) {
-            simStep(t, 1 / 30, false);
-            lightPass();
-          }
-          stepSnow(t, 1 / 60);
-          sharpPass(t);
-          if (hasSnow) {
-            drawIce(t);
-            drawSnow(t);
-          }
-        });
+        n = n || 60;
+        var back = keep(), t0 = now() + 1, top = calmTop();
+        var half = T_TRAVEL && root.classList.contains("is-travelling");
+        var ms = time(n, function (i) {
+          if (half && i % 2) return;
+          paint(t0 + i / 60, 1 / 60, false, true, top);
+        }, true);
+        back();
+        return ms;
       },
+      // each part alone, 30 times back to back: ms each time; and `wait`, what measure()'s wait after a frame costs alone
       parts: function () {
-        var t = now();
-        var r = {};
+        var back = keep(), t = now(), r = {};
+        r.wait = time(30, function () {}, true);
         r.sim = time(30, function () { simStep(t, 1 / 30, false); });
         r.light = time(30, function () { lightPass(); });
+        r.mips = time(30, mips);
         r.step = time(30, function () { stepSnow(t, 1 / 60); });
         r.sharp = time(30, function () { sharpPass(t); });
         r.ice = time(30, function () { drawIce(t); });
         r.snow = time(30, function () { drawSnow(t); });
-        Object.keys(r).forEach(function (k) { r[k] = +r[k].toFixed(3); });
+        r.clear = time(30, clearScreen);
+        back();
+        r.calmTop = calmTop();
+        r.cutRows = cutRows;
+        r.trials = TRY.filter(Boolean);
         return r;
       },
+      // the start's warm-up, once each (it starts the haze and snow again): all of it as now, and haze-seed's two parts
+      warmup: function () {
+        var t = now(), r = {};
+        r.seed = time(1, function () { seed(t); }, true);
+        r.warmSnow = time(1, function () { warmSnow(t); }, true);
+        r.warmSim = time(1, function () { warmSim(t); }, true);
+        return r;
+      },
+      // What the haze's own layer (no snow, no crystals) puts on the screen as the page draws it now: how many pixels
+      // show anything at all, how many are solid, the brightest value and the lowest alpha, and the rows from the top
+      // where anything shows. To check that a part left out was drawing nothing, or that the bank hides the room.
+      peek: function () {
+        var c = cutRows;
+        cutRows = 0;
+        sharpPass(now());
+        cutRows = c;
+        var w = canvas.width, h = canvas.height, b = new Uint8Array(w * h * 4);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, b);
+        var r = { pixels: w * h, showing: 0, solid: 0, maxRGB: 0, minA: 255, rows: null };
+        var top = -1, bottom = -1;
+        for (var i = 0; i < b.length; i += 4) {
+          var m = Math.max(b[i], b[i + 1], b[i + 2], b[i + 3]);
+          if (b[i + 3] === 255) r.solid++;
+          if (b[i + 3] < r.minA) r.minA = b[i + 3];
+          if (m > 0) {
+            r.showing++;
+            r.maxRGB = Math.max(r.maxRGB, b[i], b[i + 1], b[i + 2]);
+            var row = h - 1 - Math.floor(i / 4 / w);
+            if (top < 0 || row < top) top = row;
+            if (row > bottom) bottom = row;
+          }
+        }
+        if (top >= 0) r.rows = [top, bottom];
+        return r;
+      },
+      // this moment drawn again as a still (the haze not moved on, the room's colours read again), and the picture of
+      // it: for comparing two ways of drawing the same frame, apart from the room and the page
+      grab: function () {
+        readRoom();
+        paint(SW.t !== undefined ? SW.t : now(), 1 / 60, true, true, calmTop());
+        return canvas.toDataURL("image/png");
+      },
       size: function () { return [canvas.width, canvas.height, simW, simH, NS, NB, quantised ? 8 : 16]; },
-      state: function () { return { prog: prog, sv: sv, gusts: gusts.length, vorts: vorts.length }; },
+      // (frames: how many times the haze has been called on since the page opened, 0 a second while it sleeps under
+      // haze-idle; draws: how many of them drew; read twice, a second apart, to see their rates)
+      state: function () { return { prog: prog, sv: sv, gusts: gusts.length, vorts: vorts.length, frames: calls, draws: draws, idle: idle, calmTop: calmTop(), cutRows: cutRows }; },
     };
   }
 

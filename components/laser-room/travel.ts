@@ -1,8 +1,9 @@
 import { warmFixture } from "./fixtures";
 import type { PageBay } from "./mount";
 import { PAN_EASE, PAN_MS } from "./pan";
-import { ROOMS, roomLayout, type RoomName } from "./rooms";
+import { ROOMS, neonUnseen, roomLayout, type RoomName } from "./rooms";
 import type { LaserRoom } from "./scene";
+import { tried } from "./try";
 
 // One room, the whole site through. The pages hang side by side along the room's wall, each in a bay of its own
 // with its own neon (see scene.ts), in the order the header lists them: the home page first, then Events and each
@@ -19,6 +20,11 @@ import type { LaserRoom } from "./scene";
 // (components/site-dock.tsx): a map of the wall, whose light runs along it with the camera, and a swipe along it
 // goes to the page beside this one. Anything this can't do (a page it can't fetch, or that has no room) is an
 // ordinary page load.
+//
+// Trial (?try=sign-warm, see try.ts): on arrival the three nearest pages are still fetched, with their first photos,
+// but their signs are not built until a link to one is pointed at (or focused), or the camera sets off for it. Each
+// sign built ahead is GPU memory held (a few tens of megabytes at full size); built at the move, it is the move's
+// wait (small for a sign built small and flat: see sign.ts sign-hidden).
 
 /** the site's sections, left to right along the wall; each section's own pages follow it */
 const WALL = ["", "events", "archive", "sets", "about", "artists", "contact", "privacy", "terms"];
@@ -68,19 +74,27 @@ export function installTravel({ scene, base, first, bayOf, signal }: Ctx) {
   };
 
   // ------------------------------------------------------------------ the pages, fetched
+  // (the few most recently wanted: a visit through every night in the archive would otherwise keep every page it
+  // passed, parsed, for as long as it stays; one let go is fetched again, from the browser's cache, if it is wanted)
   const docs = new Map<string, Promise<Document | null>>();
+  const KEEP_DOCS = 8;
   function load(url: URL) {
     const key = url.pathname;
     let doc = docs.get(key);
-    if (!doc) {
+    if (doc) {
+      docs.delete(key);
+      docs.set(key, doc);
+    } else {
       doc = fetch(url.href, { credentials: "same-origin" })
         .then((r) => (r.ok ? r.text() : null))
         .then((text) => (text ? new DOMParser().parseFromString(text, "text/html") : null))
         .catch(() => null);
       docs.set(key, doc);
-      doc.then((d) => {
-        if (!d) docs.delete(key);
+      const kept = doc;
+      kept.then((d) => {
+        if (!d && docs.get(key) === kept) docs.delete(key);
       });
+      while (docs.size > KEEP_DOCS) docs.delete(docs.keys().next().value!);
     }
     return doc;
   }
@@ -102,19 +116,21 @@ export function installTravel({ scene, base, first, bayOf, signal }: Ctx) {
    */
   const fetchedPhotos = new Set<string>();
   const warmed = new Set<string>();
-  const queue: URL[] = [];
+  // (the pages whose sign is built too: all of them, but under the sign-warm trial)
+  const signed = new Set<string>();
+  const queue: { url: URL; sign: boolean }[] = [];
   let warming = false;
   const idle = (fn: () => void, soon: boolean) => {
     const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
     if (w.requestIdleCallback) w.requestIdleCallback(fn, { timeout: soon ? 150 : 2000 });
     else window.setTimeout(fn, soon ? 0 : 200);
   };
-  function warm(url: URL, soon = false) {
-    if (warmed.has(url.pathname)) return;
-    const at = queue.findIndex((q) => q.pathname === url.pathname);
-    if (at >= 0) queue.splice(at, 1);
-    if (soon) queue.unshift(url);
-    else queue.push(url);
+  function warm(url: URL, soon = false, sign = true) {
+    if (warmed.has(url.pathname) && (!sign || signed.has(url.pathname))) return;
+    const at = queue.findIndex((q) => q.url.pathname === url.pathname);
+    if (at >= 0) sign ||= queue.splice(at, 1)[0].sign;
+    if (soon) queue.unshift({ url, sign });
+    else queue.push({ url, sign });
     pump(soon);
   }
   function pump(soon = false) {
@@ -125,19 +141,21 @@ export function installTravel({ scene, base, first, bayOf, signal }: Ctx) {
     }
     warming = true;
     idle(() => {
-      const url = queue.shift();
-      if (!url) {
+      const next = queue.shift();
+      if (!next) {
         warming = false;
         return;
       }
+      const { url, sign } = next;
       warmed.add(url.pathname);
-      warmNow(url).finally(() => {
+      if (sign) signed.add(url.pathname);
+      warmNow(url, sign).finally(() => {
         warming = false;
         pump();
       });
     }, soon);
   }
-  function warmNow(url: URL) {
+  function warmNow(url: URL, sign = true) {
     return load(url).then((doc) => {
       // the photos at the top of the page, fetched now (the size this screen will ask for), so they are only
       // to be decoded when the page is put in place, not still arriving while it slides in
@@ -156,7 +174,7 @@ export function installTravel({ scene, base, first, bayOf, signal }: Ctx) {
       // and what hangs there besides its neon (its module, fetched now)
       if (room?.fixture) warmFixture(room.fixture).catch(() => {});
       // (the home page's sign is laid out from its page, so it can only be built once that is in place)
-      if (room) return scene.preload(`room:${name}`, () => roomLayout(room, 240 * room.aspect, 240));
+      if (room && sign) return scene.preload(`room:${name}`, () => roomLayout(room, 240 * room.aspect, 240, !!doc && neonUnseen(doc, room)));
     });
   }
 
@@ -462,7 +480,7 @@ export function installTravel({ scene, base, first, bayOf, signal }: Ctx) {
       .filter((u): u is URL => !!u)
       .filter((u, i, all) => all.findIndex((v) => v.pathname === u.pathname) === i)
       .sort((a, b) => Math.abs(placeOf(a.pathname).section - here) - Math.abs(placeOf(b.pathname).section - here));
-    urls.slice(0, 3).forEach((u) => warm(u));
+    urls.slice(0, 3).forEach((u) => warm(u, false, !tried("sign-warm")));
   }, 1500);
 }
 
