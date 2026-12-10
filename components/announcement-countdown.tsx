@@ -19,13 +19,19 @@ export function announcementPending(now = Date.now()) {
 // The countdown to the next announcement: no name, no details, only when. Drawn with the time left as the page was
 // made; public/announcement-countdown.js keeps it running and, once it reaches zero, takes it away and shows the
 // line that follows it in the page (`data-countdown-after`) instead.
+//
+// No panel: the line and the clock stand in the haze itself, the numbers in heavy white figures that light the air
+// round them (public/after-hero-haze.js reads them and throws their light into the haze and onto the snow). The page
+// is sent with the numbers as plain text; the script gives each figure a cell of its own on its first tick (one
+// width for every figure, so the numbers never shift sideways, holding the figure shown and the one before it, so a
+// change fades across), well before the clock is scrolled to, and the home page's HTML stays inside its budget.
 export function AnnouncementCountdown({ className = "", withTeaser = false }: { className?: string; withTeaser?: boolean }) {
   if (!nextAnnouncement || !announcementPending()) return null;
   const parts = partsUntil(nextAnnouncement.at);
   const teaser = withTeaser ? nextAnnouncement.teaser : undefined;
   const panel = (
     <div
-      className={`empty-state countdown ${teaser ? "" : className}`.trim()}
+      className={`countdown ${teaser ? "" : className}`.trim()}
       data-countdown={teaser ? undefined : nextAnnouncement.at}
       data-reveal="up"
     >

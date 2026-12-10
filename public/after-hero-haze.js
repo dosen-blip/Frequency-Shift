@@ -31,7 +31,9 @@
 // winter=0 or winter=1, density (the haze's banks as raw colour: near red, far green, bank blue), icelook (the big
 // crystals held in a row across the middle), trails (a long exposure of the snow: nothing is cleared), 8bit (the
 // fallback for devices that cannot draw 16-bit), force (draw without the room), debug (a readout, and
-// window.__haze.measure(n) / parts() / warmup() / peek() to time it and see what it draws).
+// window.__haze.measure(n) / parts() / warmup() / peek() to time it and see what it draws), noclock (no light from the
+// countdown's numbers), clock=2 (twice their light), nopocket (the haze as lit round the countdown as anywhere), clockmask (the picture of their light laid over the page, to check
+// it sits on them).
 //
 // Trials of lighter ways to draw it, being judged side by side before any is kept (?try=name,name or ?try=all; off,
 // everything here is exactly as it was):
@@ -180,6 +182,7 @@
   var LIGHT_F =
     HEAD + BEAMS +
     "uniform sampler2D D;uniform vec2 uSR;uniform vec4 uDom;uniform vec4 uLP[4],uLC[4],uRoom;uniform vec3 uGlow,uFarTint;uniform float uSig,uSmoke,uAir;\n" +
+    "uniform sampler2D K0,K1;uniform vec4 uKB,uKC,uKP;uniform vec3 uKW;uniform float uKM,uKD,uKS;\n" +
     "layout(location=0) out vec4 O;layout(location=1) out vec4 E;\n" +
     "vec2 toU(vec2 x){return (x-uDom.xy)/uDom.zw;}\n" +
     "float dens(vec2 x){vec4 d=texture(D,toU(x));return (d.r+.55*d.g)*d.b*uSmoke;}\n" +
@@ -203,7 +206,14 @@
     "inc+=uBB[i].rgb*I*exp(-t*.45)*exp(-uSig*.7*tau*t/3.)*(exp(-pp*pp/(w*w))*1.5+.28/(1.+pp*pp/(w*w*30.)));}" +
     // what the haze sends to the eye: the near bank's share of that light, the far bank's (cooler, through the near
     // one), and the haze's own faint glow, strongest where it is thickest
-    "vec3 col=inc*(rn*.95+uAir*cov)+inc*uFarTint*rf*.5*exp(-2.*rn)+uGlow*(rn*rn*1.1+rf*.14);" +
+    // The countdown's numbers, standing in the haze. Round the countdown (its line and its clock) the air takes less of
+    // the lamps' and the room's light, a pocket with soft edges, so their own light is what lights it and white on the
+    // haze stays readable however bright the haze is there; then their light near them (its shape, blurred three
+    // ways), the old figures' fading into the new ones'.
+    "float kp=0.;if(uKC.a>0.){vec2 q=abs(x-uKP.xy)-uKP.zw;float sd=length(max(q,0.))+min(max(q.x,q.y),0.);" +
+    "kp=uKC.a*uKD*(1.-smoothstep(-.03,uKS,sd));inc*=1.-kp;" +
+    "vec2 kv=(x-uKB.xy)/uKB.zw;if(kv.x>0.&&kv.x<1.&&kv.y>0.&&kv.y<1.)inc+=uKC.rgb*uKC.a*dot(mix(texture(K0,kv).rgb,texture(K1,kv).rgb,uKM),uKW);}" +
+    "vec3 col=inc*(rn*.95+uAir*cov)+inc*uFarTint*rf*.5*exp(-2.*rn)+uGlow*(rn*rn*1.1+rf*.14)*(1.-.6*kp);" +
     // (scattered light is never as saturated as the lamp that throws it)
     "col+=inc*d.a*.3;col=mix(vec3(dot(col,vec3(.3,.5,.2))),col,.85);O=vec4(enc(col),cov);E=vec4(enc(inc),cov);}";
 
@@ -663,6 +673,176 @@
     room = [0, 1, 2].map(function (j) { return (roomPink[j] + (roomCyan[j] - roomPink[j]) * 0.18 * k) * 0.88 + 0.12 * [1, 0.7, 0.88][j]; });
   }
 
+  // ---------- the countdown's light ----------
+  // The announcement countdown (components/announcement-countdown.tsx) has no panel: its numbers stand in the haze and
+  // light it. They stay the page's own text (so they move with the page exactly as it scrolls, and are read out); what
+  // is added here is their light in the air. Their shapes are drawn small into a picture of their own, blurred three
+  // ways (red a little, green more, blue wide), whenever a figure changes; the light pass adds that light to what
+  // reaches each place, so the haze round the numbers glows where it is thick and hardly where it is thin, and the
+  // flakes drifting past them catch it (E). A figure's change fades across here as it does on the page: the picture
+  // before and the new one, mixed over the same quarter second. Their light comes up as the countdown arrives.
+  var KS = 0.5; // the picture's texels per CSS pixel
+  var KM = 200; // its margin round the clock, in CSS pixels: room for the widest blur
+  var KBLUR = [6, 26, 150]; // the three blurs (a shadow's blur: about twice the spread), CSS pixels
+  var KFADE = 0.26; // seconds: as the figures' own fade (globals.css, "The countdown")
+  var KCOL = [0.8, 0.92, 1]; // ice white
+  var KW = [0.2, 0.5, 2.6]; // how much of each blur reaches the haze
+  var KGAIN = (SW.clock !== undefined && SW.clock !== true ? SW.clock : 1) * (SW.noclock ? 0 : 1);
+  var kCan = document.createElement("canvas");
+  var kCtx = kCan.getContext("2d");
+  var KT = [null, null];
+  var kNew = 0; // which of the two pictures is the newer
+  var kAt = -9; // when the newer was drawn (seconds, now())
+  var kDirty = true;
+  var kClock = null;
+  var kSeen = 0; // how far their light has come up (0 to 1)
+  var kSeenAt = 0;
+  var KB = [0, 0, 1, 1]; // where the picture lies, in screen heights from the screen's foot
+  var KP = [0, 0, 0, 0]; // the pocket: the countdown's middle and half its size, the same units
+  var KPAD = 0.035; // the pocket reaches this far past the countdown (screen heights), then fades over KSOFT
+  var KSOFT = 0.16;
+  var KDIM = SW.nopocket ? 0 : 0.62; // how much less of the lamps' and room's light the haze takes inside it
+  var kShow = null; // (?haze=clockmask)
+  var kObs = new MutationObserver(function () { kDirty = true; });
+  if (document.fonts && document.fonts.load) {
+    document.fonts.load("900 64px Fraunces", "0123456789").then(function () { kDirty = true; }, function () {});
+  }
+  function clockFind() {
+    var c = KGAIN > 0 ? document.querySelector(".countdown__clock") : null;
+    if (c === kClock) return;
+    kObs.disconnect();
+    kClock = c;
+    kDirty = true;
+    kSeen = 0;
+    if (c) kObs.observe(c, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["class"] });
+  }
+  function clockTexture() {
+    var t = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    return t;
+  }
+  // The figures shown (not the ones fading out), each where the page has it: drawn three times as a shadow thrown
+  // from far off the picture (so only the blurred shadow lands in it), red, green and blue added together.
+  function clockDraw(r) {
+    var w = Math.max(1, Math.ceil((r.width + 2 * KM) * KS));
+    var h = Math.max(1, Math.ceil((r.height + 2 * KM) * KS));
+    if (kCan.width !== w || kCan.height !== h) {
+      kCan.width = w;
+      kCan.height = h;
+    }
+    var c = kCtx;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.globalCompositeOperation = "source-over";
+    c.shadowColor = "transparent";
+    c.fillStyle = "#000";
+    c.fillRect(0, 0, w, h);
+    c.globalCompositeOperation = "lighter";
+    c.textAlign = "center";
+    c.textBaseline = "alphabetic";
+    var off = w + 4096;
+    var figs = [];
+    kClock.querySelectorAll(".countdown__unit b").forEach(function (b) {
+      var cs = getComputedStyle(b);
+      var fs = parseFloat(cs.fontSize) || 16;
+      var op = parseFloat(cs.opacity);
+      b.querySelectorAll(".countdown__figure > .is-on").forEach(function (f) {
+        var fr = f.getBoundingClientRect();
+        if (fr.width) figs.push({ ch: f.textContent, fs: fs, op: isNaN(op) ? 1 : op, x: fr.left + fr.width / 2, top: fr.top, h: fr.height });
+      });
+    });
+    KBLUR.forEach(function (blur, i) {
+      c.shadowBlur = blur * KS;
+      c.shadowOffsetX = off;
+      c.shadowOffsetY = 0;
+      figs.forEach(function (f) {
+        c.font = "900 " + (f.fs * KS).toFixed(2) + "px Fraunces";
+        var m = c.measureText(f.ch);
+        var A = m.fontBoundingBoxAscent || f.fs * KS * 0.9, D = m.fontBoundingBoxDescent || f.fs * KS * 0.25;
+        var hh = f.h * KS;
+        var y = (f.top - r.top + KM) * KS + (hh - (A + D)) / 2 + A;
+        var v = Math.round(255 * f.op);
+        c.shadowColor = "rgb(" + (i === 0 ? v : 0) + "," + (i === 1 ? v : 0) + "," + (i === 2 ? v : 0) + ")";
+        c.fillStyle = c.shadowColor;
+        c.fillText(f.ch, (f.x - r.left + KM) * KS - off, y);
+      });
+    });
+    c.shadowColor = "transparent";
+    // (on the texture unit clockUniforms() keeps for it, so none of the haze's own textures is unbound)
+    if (!KT[0]) KT = [clockTexture(), clockTexture()];
+    kNew = 1 - kNew;
+    // (the first picture, or the first after a pause: no fade from an old one)
+    var fresh = now() - kAt > 2;
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    for (var k = 0; k < (fresh ? 2 : 1); k++) {
+      gl.bindTexture(gl.TEXTURE_2D, KT[k ? 1 - kNew : kNew]);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, kCan);
+    }
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    kAt = fresh ? now() - KFADE : now();
+  }
+  // Their light this frame (0 for none), with where their picture lies (KB) brought up to date.
+  function clockLight() {
+    if (!kClock || !kClock.isConnected) {
+      if (kClock) clockFind();
+      return 0;
+    }
+    var r = kClock.getBoundingClientRect();
+    var t = now();
+    var dt = Math.min(0.25, Math.max(0, t - kSeenAt));
+    kSeenAt = t;
+    var revealing = kClock.closest(".is-reveal-pending");
+    var inView = r.width > 0 && r.bottom > -KM && r.top < H + KM;
+    kSeen = inView && !revealing ? Math.min(1, kSeen + dt / (reduce ? 0.01 : 1.1)) : inView ? kSeen : 0;
+    if (!inView || kSeen <= 0) return 0;
+    if (kDirty || Math.abs(kCan.width - Math.ceil((r.width + 2 * KM) * KS)) > 1) {
+      kDirty = false;
+      clockDraw(r);
+    }
+    KB = [(r.left - KM) / H, 1 - (r.bottom + KM) / H, (r.width + 2 * KM) / H, (r.height + 2 * KM) / H];
+    var box = kClock.closest(".countdown") || kClock;
+    var pr = box.getBoundingClientRect();
+    KP = [(pr.left + pr.width / 2) / H, 1 - (pr.top + pr.height / 2) / H, pr.width / 2 / H + KPAD, pr.height / 2 / H + KPAD];
+    if (SW.clockmask) {
+      if (!kShow) {
+        kShow = kCan;
+        kCan.style.cssText = "position:fixed;left:0;top:0;z-index:99998;pointer-events:none;opacity:.55;mix-blend-mode:screen;transform-origin:0 0";
+        document.body.appendChild(kCan);
+      }
+      kCan.style.transform = "translate(" + (r.left - KM) + "px," + (r.top - KM) + "px) scale(" + 1 / KS + ")";
+    }
+    var e = kSeen * kSeen * (3 - 2 * kSeen);
+    return KGAIN * e;
+  }
+  // (units 3 and 4 are the pictures' own: the light pass draws into L and E, so its samplers must never point at those,
+  // even where the numbers are not drawn; and unit 0 is left active, as the light pass's mipmaps expect)
+  function clockUniforms(p) {
+    gl.activeTexture(gl.TEXTURE3);
+    var k = clockLight();
+    gl.uniform4f(p.u("uKC"), KCOL[0], KCOL[1], KCOL[2], k);
+    gl.uniform1i(p.u("K0"), 3);
+    gl.uniform1i(p.u("K1"), 4);
+    if (k <= 0 || !KT[0]) {
+      gl.activeTexture(gl.TEXTURE0);
+      return;
+    }
+    gl.bindTexture(gl.TEXTURE_2D, KT[1 - kNew]);
+    gl.activeTexture(gl.TEXTURE4);
+    gl.bindTexture(gl.TEXTURE_2D, KT[kNew]);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.uniform4f(p.u("uKB"), KB[0], KB[1], KB[2], KB[3]);
+    gl.uniform3f(p.u("uKW"), KW[0], KW[1], KW[2]);
+    gl.uniform4f(p.u("uKP"), KP[0], KP[1], KP[2], KP[3]);
+    gl.uniform1f(p.u("uKD"), KDIM);
+    gl.uniform1f(p.u("uKS"), KSOFT);
+    var f = (now() - kAt) / KFADE;
+    gl.uniform1f(p.u("uKM"), f < 0 ? 0 : f > 1 ? 1 : f);
+  }
+
   // ---------- rigs: where each section's beams come from (screen edges; y from the top) ----------
   var RIGS = [
     [{ x: -0.02, y: 0.08, a: -18, c: PINK }, { x: 1.02, y: 0.92, a: 168, c: PINK }],
@@ -702,6 +882,7 @@
   function scan() {
     calm = !document.querySelector(".home-hero");
     footerEl = document.querySelector(".site-footer");
+    clockFind();
     wake();
     var els = Array.prototype.filter.call(document.querySelectorAll("main section, .site-footer"), function (el) {
       return !el.classList.contains("home-hero") && !(el.parentElement && el.parentElement.closest("section"));
@@ -931,6 +1112,7 @@
     gl.uniform1f(lightP.u("uSig"), 11);
     gl.uniform1f(lightP.u("uAir"), SW.noair ? 0 : 0.15);
     gl.uniform1f(lightP.u("uSmoke"), SW.nosmoke ? 0 : 1);
+    clockUniforms(lightP);
     gl.bindFramebuffer(gl.FRAMEBUFFER, LF);
     gl.viewport(0, 0, simW, simH);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);

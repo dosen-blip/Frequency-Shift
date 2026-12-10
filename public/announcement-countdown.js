@@ -37,6 +37,48 @@
     } else if (b.textContent !== v) b.textContent = v;
   }
 
+  // Each figure has a cell of its own holding two layers, the figure shown (.is-on) and the one before it: a new
+  // figure goes into the other layer and the two swap, so it fades across (globals.css, "The countdown"). With
+  // reduced motion the shown layer is simply changed. The page is sent with plain numbers (it is smaller so); the
+  // cells are made on the first tick, and again only when a number gains or loses a figure (a hundred days and over).
+  var still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function cell(figure) {
+    var c = document.createElement("span");
+    c.className = "countdown__figure";
+    var on = document.createElement("span");
+    on.className = "is-on";
+    on.textContent = figure;
+    var off = document.createElement("span");
+    off.setAttribute("aria-hidden", "true");
+    c.appendChild(on);
+    c.appendChild(off);
+    return c;
+  }
+  function figures(b, v) {
+    var cells = b.children;
+    if (cells.length !== v.length || !(cells[0] && cells[0].classList.contains("countdown__figure"))) {
+      b.textContent = "";
+      for (var n = 0; n < v.length; n++) b.appendChild(cell(v[n]));
+      return;
+    }
+    for (var i = 0; i < v.length; i++) {
+      var a = cells[i].children[0], z = cells[i].children[1];
+      if (!a || !z) continue;
+      var on = a.classList.contains("is-on") ? a : z;
+      if (on.textContent === v[i]) continue;
+      if (still) {
+        write(on, v[i]);
+        continue;
+      }
+      var off = on === a ? z : a;
+      write(off, v[i]);
+      off.classList.add("is-on");
+      off.removeAttribute("aria-hidden");
+      on.classList.remove("is-on");
+      on.setAttribute("aria-hidden", "true");
+    }
+  }
+
   function tick() {
     // (nothing to show while the tab is in the background; it is set right the moment the tab comes back)
     if (document.hidden) return;
@@ -57,7 +99,7 @@
         seconds: left % 60,
       };
       el.querySelectorAll("[data-unit]").forEach(function (b) {
-        write(b, pad(parts[b.getAttribute("data-unit")]));
+        figures(b, pad(parts[b.getAttribute("data-unit")]));
       });
     });
   }

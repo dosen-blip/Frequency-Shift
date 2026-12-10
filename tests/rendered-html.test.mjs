@@ -50,8 +50,11 @@ test("server-renders the Frequency Shift homepage", async () => {
   // while an announcement is coming (content/site.ts), its countdown, with the line waiting behind it for zero.
   // The countdown names nothing: no event, no place.
   assert.match(html, /<p class="empty-state" data-reveal="up"( data-countdown-after="true"( hidden="")?)?>Upcoming events will show up here\.<\/p>/);
-  const countdown = html.match(/<div class="empty-state countdown"[\s\S]*?<\/div>/)?.[0] ?? "";
+  const countdown = html.match(/<div class="countdown"[\s\S]*?<\/div>/)?.[0] ?? "";
+  assert.ok(countdown, "the countdown is on the page");
   assert.doesNotMatch(countdown, /permafrost|snider|block party/i);
+  // its numbers sent as plain text (public/announcement-countdown.js gives each figure its cell on the first tick)
+  assert.match(countdown, /<b data-unit="seconds">\d\d<\/b>/);
   assert.doesNotMatch(html, /<span>Next event<\/span>/);
   assert.match(html, /frequency-shift-wordmark-neon\.svg/);
   assert.match(html, /frequency-shift-wordmark-neon-mobile\.svg/);

@@ -55,6 +55,18 @@ try:assets-tailwind */
   src: url("/media/fonts/fraunces-latin-soft-wonk-400-700.woff2") format("woff2");
 }
 
+/* Fraunces' figures at their heaviest (900), soft, for the countdown's numbers alone: cut from the full file with
+   SOFT 100, WONK 1 and opsz 36 fixed (sturdier thin strokes than the titles' size), the ten figures and nothing else
+   (2 KB). Asked for only where a figure is set at weight 900. */
+@font-face {
+  font-family: "Fraunces";
+  font-style: normal;
+  font-weight: 900;
+  font-display: swap;
+  src: url("/media/fonts/fraunces-figures-black-soft.woff2") format("woff2");
+  unicode-range: U+0030-0039;
+}
+
 @font-face {
   font-family: "Instrument Sans";
   font-style: normal;
@@ -3137,7 +3149,10 @@ html:not(.try-none, .try--page-wordmark) .neon-wordmark__cursor-trail {
   border-top: 1px solid rgba(235, 115, 193, 0.22);
 }
 
+/* (positioned, so it is drawn over the hero's fixed stage, as the sections after it are: without the room, with
+   reduced motion, the stage's still picture otherwise covered it) */
 .home-event {
+  position: relative;
   background:
     radial-gradient(circle at 82% 18%, rgba(235, 115, 193, 0.11), transparent 32%),
     var(--paper-deep);
@@ -6339,19 +6354,23 @@ html.has-room :is(p:not([class]), .page-intro, .prose li, dd, .home-event__summa
   color: rgba(255, 246, 251, 0.9);
 }
 
-/* The countdown to the next announcement (components/announcement-countdown.tsx):
-   one glass panel like the empty line it stands in for, a date label, a short
-   heading and the time left in DM Mono, in the winter's ice white. No glow:
-   the numbers changing are its movement. */
+/* The countdown to the next announcement (components/announcement-countdown.tsx): no panel. The line and the clock
+   stand in the haze itself, the numbers in Fraunces' heaviest figures, bright white, lit like tubes: a tight glow of
+   their own here, and the wide one in the air round them, where public/after-hero-haze.js throws their light into the
+   haze and onto the snow (so it swells and thins as the haze drifts, and the flakes passing them catch it). The
+   seconds are smaller and a little dimmer, so the busiest number is the quietest. Each figure has a cell of one width
+   (Fraunces' figures are not all as wide), so the numbers never shift; a new figure fades in as the old one fades out
+   (public/announcement-countdown.js swaps the cell's two layers), never a flicker. */
 .countdown {
   display: grid;
-  gap: 0.9rem;
+  gap: clamp(1.1rem, 2.6vw, 2rem);
+  container-type: inline-size;
   font-size: 1rem;
 }
 
 .event-grid > .countdown {
   grid-column: 1 / -1;
-  max-width: 40rem;
+  max-width: 44rem;
 }
 
 .countdown__heading {
@@ -6364,32 +6383,77 @@ html.has-room :is(p:not([class]), .page-intro, .prose li, dd, .home-event__summa
   line-height: 1.1;
 }
 
+/* (the clock's em is its figures' size: three numbers, the seconds' smaller one and the gaps between them come to
+   about six of them, so it is sized from the column's width and always fits it) */
 .countdown__clock {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: clamp(0.5rem, 2vw, 1rem);
-  max-width: 28rem;
-  margin: 0.3rem 0 0;
-  padding-top: 1rem;
-  border-top: 1px solid rgba(191, 234, 255, 0.16);
+  display: flex;
+  align-items: flex-end;
+  gap: 0.3em;
+  margin: 0;
+  font-size: min(6.6rem, 16cqi);
 }
 
 .countdown__unit {
   display: grid;
-  gap: 0.4rem;
+  gap: clamp(0.5rem, 1.4cqi, 0.8rem);
+  justify-items: start;
 }
 
 .countdown__unit b {
-  color: #eef9ff;
-  font: 500 clamp(1.8rem, 6vw, 2.8rem)/1 var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
+  display: flex;
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 1em;
+  font-weight: 900;
+  line-height: 0.86;
+  text-shadow:
+    0 0 0.015em #fff,
+    0 0 0.07em rgba(226, 244, 255, 0.8),
+    0 0 0.24em rgba(176, 222, 255, 0.34);
+}
+
+.countdown__unit b[data-unit="seconds"] {
+  font-size: 0.56em;
+  opacity: 0.84;
+}
+
+.countdown__figure {
+  display: inline-grid;
+  width: 0.68em;
+  justify-items: center;
+}
+
+/* (a number's figures lean together: the tens to the right of its cell, the ones to the left, so a narrow figure, a
+   1 above all, leaves its spare room outside the pair, in the gap between numbers, never inside it) */
+.countdown__figure:first-child:not(:last-child) {
+  justify-items: end;
+}
+
+.countdown__figure:last-child:not(:first-child) {
+  justify-items: start;
+}
+
+.countdown__figure > span {
+  grid-area: 1 / 1;
+  opacity: 0;
+  transition: opacity 260ms ease;
+}
+
+.countdown__figure > .is-on {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .countdown__figure > span {
+    transition: none;
+  }
 }
 
 .countdown__unit small {
-  color: rgba(238, 249, 255, 0.5);
-  font: 400 0.62rem/1 var(--font-mono);
-  letter-spacing: 0.14em;
+  padding-left: 0.08em;
+  color: rgba(238, 249, 255, 0.66);
+  font: 600 min(0.72rem, 2.7cqi) / 1 var(--font-body);
+  letter-spacing: 0.16em;
   text-transform: uppercase;
 }
 
@@ -6682,26 +6746,13 @@ html.has-room :is(.event-card, .archive-card > a) {
   align-items: center;
 }
 
-html.has-room .home-event .countdown-feature .countdown,
 .countdown-feature .countdown {
   max-width: none;
-  gap: 1.3rem;
-  padding: clamp(1.8rem, 4vw, 3.4rem);
 }
 
 .countdown-feature .countdown__heading {
   font-size: clamp(2.3rem, 4.6vw, 4.2rem);
   line-height: 1.02;
-}
-
-.countdown-feature .countdown__clock {
-  max-width: 34rem;
-  margin-top: 0.6rem;
-  padding-top: 1.3rem;
-}
-
-.countdown-feature .countdown__unit b {
-  font-size: clamp(2rem, 4.4vw, 3.4rem);
 }
 
 .countdown-feature__photo {
@@ -7044,14 +7095,12 @@ html body .split-section h2 {
     align-items: stretch;
   }
 
-  html.has-room .home-event .countdown-feature .countdown,
   .countdown-feature .countdown {
     display: flex;
     flex-direction: column;
   }
 
   .countdown-feature .countdown__clock {
-    max-width: none;
     margin-top: auto;
   }
 
@@ -7307,14 +7356,9 @@ html body .home-manifesto__copy {
     font-size: min(2.5rem, 17cqi);
   }
 
-  /* the clock's four numbers and their names keep clear of one another at any width */
-  html body .countdown .countdown__unit b {
-    font-size: min(2.6rem, 11cqi);
-  }
-
+  /* (the clock's four numbers and their names size themselves from the column: "The countdown") */
   html body .countdown .countdown__unit small {
-    font-size: min(0.62rem, 3cqi);
-    letter-spacing: 0.06em;
+    letter-spacing: 0.08em;
   }
 
   /* the archive's cards: picture above, words below */
@@ -7906,7 +7950,7 @@ html :is(.past-events__list, .contact-enquiries li:last-child) {
   }
 }
 
-/* the countdown beside its photo: its line and its clock sit together in the middle of the panel */
+/* the countdown beside its photo: its line and its clock sit together, level with the middle of the photo */
 @media (width > 760px) {
   html body .home-event .countdown-feature .countdown {
     justify-content: center;
